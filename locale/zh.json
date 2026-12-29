@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MiniMax / 千帆 / GitHub Copilot 额度",
+    "description": "在消息输入框下方显示三家订阅额度：MiniMax M Plan（5 小时与本周窗口，使用 MINIMAX_CN_API_KEY 凭据读取）、百度千帆 Token Plan 个人版（积分或 Token，使用 QIANFAN_CONSOLE_COOKIE 控制台 Cookie 读取）和 GitHub Copilot（套餐、聊天/代码补全额度或 AI Credits 及重置时间，使用已保存的 OAuth 凭据读取）。读数会跟随当前会话所选模型（minimax-cn、qianfan 或 github-copilot）自动切换，也可以在面板里手动切换三家来源。点击可查看已用/剩余额度、重置或到期时间并手动刷新，每 60 秒自动刷新一次，不发送对话内容。左侧导航栏有「第三方订阅」页面，带 MiniMax 与千帆两个标签页，各自可填写、保存、验证、清除对应的订阅 Key（MiniMax 订阅 Key；千帆 Token Plan 专属 API Key）。千帆额度还需要控制台 Cookie，页面上一键登录会打开独立浏览器窗口自动获取并保存，也保留手动粘贴 Cookie 的备用入口。Cookie 通常约 30 分钟过期，过期后再点一次一键登录即可。页面底部还有「官方订阅登录（OAuth）」卡片，可通过 DSH 的 authorization 流程登录 GitHub Copilot、OpenAI Codex、Claude 和 Google AI Ultra；GitHub Copilot 使用设备码登录，成功后需到模型设置里添加对应提供商（API Key 留空）并选择模型。"
+  }
+}
