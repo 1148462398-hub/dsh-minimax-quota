@@ -13,10 +13,14 @@
  * state reach the browser.
  */
 import { spawn, spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
+import http from 'node:http'
+import https from 'node:https'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import tls from 'node:tls'
 
 const DEFAULT_ENDPOINT = 'https://api.minimax.cn/backend/account/token_plan/remains_percent'
 const DEFAULT_CREDENTIAL_REF = 'MINIMAX_CN_API_KEY'
@@ -25,6 +29,23 @@ const DEFAULT_QIANFAN_CREDENTIAL_REF = 'QIANFAN_CONSOLE_COOKIE'
 const DEFAULT_QIANFAN_API_KEY_REF = 'QIANFAN_TOKEN_PLAN_API_KEY'
 const DEFAULT_QIANFAN_MODELS_ENDPOINT = 'https://qianfan.baidubce.com/v2/tokenplan/personal/models'
 const DEFAULT_COPILOT_USAGE_ENDPOINT = 'https://api.github.com/copilot_internal/user'
+const DEFAULT_GEMINI_CREDENTIAL_REF = 'GOOGLE_API_KEY'
+const DEFAULT_GEMINI_MODELS_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models'
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest'
+const DEFAULT_GEMINI_QUOTA_CREDENTIAL_REF = 'GOOGLE_CLOUD_QUOTA_KEY'
+const GEMINI_PROVIDER_ENTRY_ID = 'llm-pi-ai'
+const GEMINI_PROVIDER_ID = 'google'
+const GOOGLE_OAUTH_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
+const GOOGLE_CLOUD_QUOTA_API = 'https://cloudquotas.googleapis.com/v1'
+// Cloud Quotas rejected the narrower cloud-platform.read-only / cloudquotas.readonly
+// scopes with ACCESS_TOKEN_SCOPE_INSUFFICIENT in live testing; the service account's
+// IAM roles (cloudquotas.viewer, monitoring.viewer) bound what this token can do.
+const GOOGLE_CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform'
+const GEMINI_QUOTA_SERVICE = 'generativelanguage.googleapis.com'
+const GEMINI_QUOTA_CACHE_MS = 15 * 60 * 1000
+// Gemini's catalog also lists image, speech, embedding, live and robotics models;
+// the status page only offers plain text-generation models for selection.
+const GEMINI_NON_CHAT_ID = /(?:^|[-_])(?:tts|image|images|embedding|embeddings|transcribe|audio|native-audio|live|robotics|computer-use|nano-banana)(?=$|[-_])/i
 const COPILOT_USAGE_HEADERS = {
   accept: 'application/json',
   'user-agent': 'GitHubCopilotChat/0.35.0',
@@ -402,6 +423,1173 @@ async function handleCopilotUsage(ctx, configuredEndpoint, req, res) {
       return
     }
     sendJson(res, 200, { ok: true, fetchedAt: Date.now(), ...usage })
+  } catch (error) {
+    sendJson(res, 500, { ok: false, code: 'INTERNAL', message: error && error.message ? error.message : String(error) })
+  }
+}
+
+/* ------------------------------------------------------------------ Gemini status + model selection */
+
+export function normalizeGeminiModels(payload) {
+  const list = payload && Array.isArray(payload.models) ? payload.models : []
+  const models = []
+  let total = 0
+  for (const item of list) {
+    if (!item || typeof item.name !== 'string') continue
+    total += 1
+    const id = item.name.replace(/^models\//, '')
+    const methods = Array.isArray(item.supportedGenerationMethods) ? item.supportedGenerationMethods : []
+    if (!/^(?:gemini|gemma)/i.test(id) || !methods.includes('generateContent')) continue
+    if (GEMINI_NON_CHAT_ID.test(id)) continue
+    models.push({
+      id,
+      displayName: typeof item.displayName === 'string' && item.displayName ? item.displayName : id,
+      inputTokenLimit: positiveNumberOrNull(item.inputTokenLimit),
+      outputTokenLimit: positiveNumberOrNull(item.outputTokenLimit),
+    })
+  }
+  return { total, models }
+}
+
+function geminiSelectionFile() {
+  const dshHome = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
+  return path.join(dshHome, 'plugins', 'minimax-quota', 'gemini-selection.json')
+}
+
+function readGeminiSelection(fallback) {
+  try {
+    const doc = JSON.parse(fs.readFileSync(geminiSelectionFile(), 'utf8'))
+    if (doc && typeof doc.model === 'string' && /^[A-Za-z0-9._-]{1,200}$/.test(doc.model)) return doc.model
+  } catch {}
+  return typeof fallback === 'string' && fallback ? fallback : DEFAULT_GEMINI_MODEL
+}
+
+function writeGeminiSelection(model) {
+  const file = geminiSelectionFile()
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, `${JSON.stringify({ model, updatedAt: Date.now() }, null, 2)}\n`, 'utf8')
+}
+
+// Each subscription tab controls the live DSH catalog used by the composer.
+// Gemini and Qianfan are pi-ai providers with an explicit `models` list. The
+// MiniMax plugin treats its non-empty `modelOverrides` array as the chat-model
+// whitelist while keeping the full discovered catalog in models.json.
+const MODEL_VISIBILITY_PROVIDERS = Object.freeze({
+  google: { key: 'google', providerId: 'google', entryId: 'llm-pi-ai', stateFile: 'gemini-model-visibility.json', kind: 'pi-provider' },
+  qianfan: { key: 'qianfan', providerId: 'qianfan', entryId: 'llm-pi-ai', stateFile: 'qianfan-model-visibility.json', kind: 'pi-provider' },
+  minimax: { key: 'minimax', providerId: 'minimax-api', entryId: 'minimax-api', stateFile: 'minimax-model-visibility.json', kind: 'minimax-overrides' },
+})
+
+function visibilityProvider(name) {
+  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(MODEL_VISIBILITY_PROVIDERS, name)
+    ? MODEL_VISIBILITY_PROVIDERS[name]
+    : null
+}
+
+function modelVisibilityFile(provider) {
+  const cfg = visibilityProvider(provider)
+  const dshHome = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
+  return path.join(dshHome, 'plugins', 'minimax-quota', cfg ? cfg.stateFile : 'model-visibility.json')
+}
+
+function minimaxCatalogFile() {
+  const dshHome = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
+  return path.join(dshHome, 'plugins', 'dsh-minimax-api', 'models.json')
+}
+
+function normalizeGeminiModelId(value) {
+  if (typeof value !== 'string') return null
+  const id = value.trim()
+  return /^[A-Za-z0-9._-]{1,200}$/.test(id) ? id : null
+}
+
+export function normalizeGeminiModelChoices(values) {
+  const choices = []
+  const seen = new Set()
+  for (const value of Array.isArray(values) ? values : []) {
+    const id = normalizeGeminiModelId(typeof value === 'string' ? value : value && value.id)
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    const rawName = value && typeof value === 'object' && typeof value.name === 'string' ? value.name.trim() : ''
+    choices.push({ id, name: rawName ? rawName.slice(0, 200) : id })
+  }
+  return choices
+}
+
+function mergeGeminiModelChoices(...groups) {
+  const merged = new Map()
+  for (const group of groups) {
+    for (const choice of normalizeGeminiModelChoices(group)) {
+      const existing = merged.get(choice.id)
+      if (!existing) merged.set(choice.id, { ...choice })
+      else if (choice.name !== choice.id) existing.name = choice.name
+    }
+  }
+  return [...merged.values()]
+}
+
+function isPlainRecord(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function mergeOverrideMaps(...maps) {
+  const merged = {}
+  for (const map of maps) {
+    if (!isPlainRecord(map)) continue
+    for (const id of Object.keys(map)) {
+      if (!normalizeGeminiModelId(id) || id === '__proto__' || id === 'prototype' || id === 'constructor') continue
+      if (isPlainRecord(map[id])) merged[id] = structuredClone(map[id])
+    }
+  }
+  return merged
+}
+
+function readModelVisibilityState(provider) {
+  try {
+    const doc = JSON.parse(fs.readFileSync(modelVisibilityFile(provider), 'utf8'))
+    const all = normalizeGeminiModelChoices(doc && (doc.all || doc.allModels))
+    const allowed = new Set(all.map((item) => item.id))
+    const selected = []
+    for (const value of Array.isArray(doc && doc.selected) ? doc.selected : []) {
+      const id = normalizeGeminiModelId(value)
+      if (id && allowed.has(id) && !selected.includes(id)) selected.push(id)
+    }
+    const overrides = {}
+    if (isPlainRecord(doc && doc.overrides)) {
+      for (const id of allowed) {
+        if (id === '__proto__' || id === 'prototype' || id === 'constructor') continue
+        if (Object.prototype.hasOwnProperty.call(doc.overrides, id) && isPlainRecord(doc.overrides[id])) {
+          overrides[id] = structuredClone(doc.overrides[id])
+        }
+      }
+    }
+    const refreshError = doc && doc.refreshError === true
+    const lastError = typeof (doc && doc.lastRefreshError) === 'string' ? doc.lastRefreshError.slice(0, 300) : ''
+    const lastVerifiedAt = Number.isFinite(doc && doc.lastVerifiedAt) && doc.lastVerifiedAt > 0 ? doc.lastVerifiedAt : 0
+    return { all, selected, overrides, refreshError, lastError, lastVerifiedAt }
+  } catch {
+    return { all: [], selected: [], overrides: {}, refreshError: false, lastError: '', lastVerifiedAt: 0 }
+  }
+}
+
+function writeModelVisibilityState(provider, all, selected, overrides = {}, meta = {}) {
+  const file = modelVisibilityFile(provider)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const payload = { version: 1, all, selected, updatedAt: Date.now() }
+  if (Object.keys(overrides).length > 0) payload.overrides = overrides
+  if (meta.refreshError === true) {
+    payload.refreshError = true
+    payload.lastRefreshError = typeof meta.lastError === 'string' ? meta.lastError.slice(0, 300) : ''
+  }
+  if (Number.isFinite(meta.lastVerifiedAt) && meta.lastVerifiedAt > 0) payload.lastVerifiedAt = meta.lastVerifiedAt
+  fs.writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
+}
+
+function readMinimaxCatalogChoices() {
+  try {
+    const doc = JSON.parse(fs.readFileSync(minimaxCatalogFile(), 'utf8'))
+    const rows = Array.isArray(doc && doc.models) ? doc.models : []
+    return normalizeGeminiModelChoices(rows
+      .filter((row) => isPlainRecord(row) && row.category === 'chat')
+      .map((row) => ({ id: row.id, name: typeof row.name === 'string' ? row.name : row.displayName })))
+  } catch {
+    return []
+  }
+}
+
+function optionalService(ctx, name) {
+  try {
+    return ctx && typeof ctx.get === 'function' ? ctx.get(name) : null
+  } catch {
+    return null
+  }
+}
+
+async function readInstalledModelChoices(ctx, cfg) {
+  const llm = optionalService(ctx, 'llm')
+  if (!llm || typeof llm.listModels !== 'function') {
+    return { ok: false, models: [], message: 'The DSH model catalog service is unavailable' }
+  }
+  try {
+    const models = normalizeGeminiModelChoices(await llm.listModels(cfg.providerId))
+    if (models.length === 0) return { ok: false, models: [], message: `The ${cfg.providerId} provider has no installed models` }
+    return { ok: true, models }
+  } catch (error) {
+    return { ok: false, models: [], message: error && error.message ? String(error.message).slice(0, 300) : 'Could not read the DSH model catalog' }
+  }
+}
+
+function findModelProviderEntry(editor, cfg) {
+  try {
+    for (const entry of editor.entries()) {
+      if (!entry) continue
+      const id = entry.options && entry.options.id
+      if (id === cfg.entryId || entry.patchId === cfg.entryId || entry.id === cfg.entryId) return entry
+    }
+  } catch {}
+  return null
+}
+
+function readRawConfiguredModels(entry, cfg) {
+  try {
+    const config = entry && entry.options && entry.options.config
+    if (cfg.kind === 'minimax-overrides') return Array.isArray(config && config.modelOverrides) ? config.modelOverrides : []
+    return config && config.providers && config.providers[cfg.providerId]
+      ? config.providers[cfg.providerId].models
+      : null
+  } catch {
+    return null
+  }
+}
+
+function readConfiguredModelState(entry, cfg) {
+  const raw = readRawConfiguredModels(entry, cfg)
+  if (!Array.isArray(raw) || raw.length === 0) return { ids: null, raw: null, overrides: {} }
+  const ids = normalizeGeminiModelChoices(raw).map((item) => item.id)
+  const overrides = {}
+  for (const row of raw) {
+    const id = normalizeGeminiModelId(row && row.id)
+    if (id && isPlainRecord(row) && id !== '__proto__' && id !== 'prototype' && id !== 'constructor') overrides[id] = structuredClone(row)
+  }
+  return { ids: ids.length > 0 ? ids : null, raw: structuredClone(raw), overrides }
+}
+
+function collectAvailableModelChoices(cfg, live, stored, explicit) {
+  const liveChoices = live.ok ? live.models : []
+  const explicitChoices = (explicit.ids || []).map((id) => ({ id }))
+  if (cfg.kind === 'minimax-overrides') {
+    return mergeGeminiModelChoices(stored.all, readMinimaxCatalogChoices(), explicitChoices, liveChoices)
+  }
+  if (live.ok && explicit.ids === null) return liveChoices
+  return mergeGeminiModelChoices(stored.all, explicitChoices, liveChoices)
+}
+
+function filterOverrideCache(overrides, allowedIds) {
+  const kept = {}
+  for (const id of allowedIds) {
+    if (Object.prototype.hasOwnProperty.call(overrides, id)) kept[id] = structuredClone(overrides[id])
+  }
+  return kept
+}
+
+async function readModelVisibility(ctx, providerName, options = {}) {
+  const cfg = visibilityProvider(providerName)
+  try {
+    if (!cfg) throw new Error('Unknown model visibility provider')
+    const llm = optionalService(ctx, 'llm')
+    const editor = optionalService(ctx, 'configEditor')
+    const canEdit = Boolean(editor && typeof editor.edit === 'function' && typeof editor.entries === 'function')
+    const entry = canEdit ? findModelProviderEntry(editor, cfg) : null
+    const stored = readModelVisibilityState(providerName)
+    const explicit = entry ? readConfiguredModelState(entry, cfg) : { ids: null, raw: null, overrides: {} }
+    const force = options && options.force === true
+    // Opening the page is a cache read. Contact the model catalog service only
+    // for a cold start, an explicit refresh, or recovery after a failed refresh.
+    const shouldRefresh = force || stored.all.length === 0 || stored.refreshError
+    let live = { ok: false, models: [], message: '' }
+    let refreshFailure = ''
+    if (shouldRefresh) {
+      live = await readInstalledModelChoices(ctx, cfg)
+      if (!live.ok) refreshFailure = live.message || `Could not read the ${cfg.providerId} model catalog`
+    }
+    const problems = []
+    if (!llm) problems.push('llm service unavailable')
+    else if (typeof llm.listModels !== 'function') problems.push('llm.listModels unavailable')
+    if (!canEdit) problems.push('configEditor service unavailable')
+    else if (!entry) problems.push(`provider entry ${cfg.entryId} unavailable`)
+    if (refreshFailure) problems.push(refreshFailure)
+    const availableModels = collectAvailableModelChoices(cfg, live, stored, explicit)
+    const allowed = new Set(availableModels.map((item) => item.id))
+    const visibleModels = (explicit.ids || (shouldRefresh && live.ok ? live.models.map((item) => item.id) : stored.selected))
+      .filter((id, index, list) => allowed.has(id) && list.indexOf(id) === index)
+    // Keep the original rich model definitions for every provider. Narrowing a
+    // provider removes hidden models from the live catalog, so this cache is
+    // what lets a later save restore them without losing names or capabilities.
+    const rawOverrides = filterOverrideCache(
+      mergeOverrideMaps(stored.overrides, explicit.overrides),
+      availableModels.map((item) => item.id),
+    )
+    const now = Date.now()
+    const nextMeta = {
+      refreshError: Boolean(refreshFailure),
+      lastError: refreshFailure,
+      lastVerifiedAt: shouldRefresh && live.ok ? now : stored.lastVerifiedAt,
+    }
+    const stateChanged = availableModels.length > 0 && (JSON.stringify(stored.all) !== JSON.stringify(availableModels)
+      || JSON.stringify(stored.selected) !== JSON.stringify(visibleModels)
+      || JSON.stringify(stored.overrides) !== JSON.stringify(rawOverrides))
+    const metaChanged = stored.refreshError !== nextMeta.refreshError || stored.lastError !== nextMeta.lastError
+      || stored.lastVerifiedAt !== nextMeta.lastVerifiedAt
+    if (stateChanged || metaChanged || (shouldRefresh && availableModels.length > 0)) {
+      try {
+        writeModelVisibilityState(providerName, availableModels, visibleModels, rawOverrides, nextMeta)
+      } catch {}
+    }
+    const hasCatalog = availableModels.length > 0
+    return {
+      provider: providerName,
+      visibilitySupported: Boolean(canEdit && entry && hasCatalog),
+      visibilityExplicit: Boolean(explicit.ids && explicit.ids.length > 0),
+      availableModels,
+      visibleModels,
+      visibilityCached: !(shouldRefresh && live.ok),
+      visibilityRefreshed: Boolean(shouldRefresh && live.ok),
+      visibilityCheckedAt: nextMeta.lastVerifiedAt || null,
+      visibilityRefreshError: refreshFailure && hasCatalog ? refreshFailure : null,
+      visibilityError: hasCatalog ? null : (problems.join('; ') || 'No installed model catalog is available'),
+    }
+  } catch (error) {
+    return {
+      provider: providerName,
+      visibilitySupported: false,
+      visibilityExplicit: false,
+      visibilityCached: false,
+      visibilityRefreshed: false,
+      availableModels: [],
+      visibleModels: [],
+      visibilityError: error && error.message ? String(error.message).slice(0, 300) : 'Could not inspect model visibility',
+    }
+  }
+}
+
+async function readGeminiVisibility(ctx, options = {}) {
+  return readModelVisibility(ctx, 'google', options)
+}
+
+function normalizeProxyUrl(raw) {
+  let value = String(raw || '').trim()
+  if (!value) return null
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) value = `http://${value}`
+  try {
+    const parsed = new URL(value)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+// Node's fetch ignores the Windows system proxy. Google is reachable here through
+// that proxy, so resolve the system setting and tunnel HTTPS with CONNECT when set.
+function systemProxyFor(targetUrl) {
+  const isHttps = targetUrl.startsWith('https:')
+  const env = process.env
+  const fromEnv = (isHttps ? env.HTTPS_PROXY || env.https_proxy : env.HTTP_PROXY || env.http_proxy) || env.ALL_PROXY || env.all_proxy
+  if (fromEnv) {
+    const parsed = normalizeProxyUrl(fromEnv)
+    if (parsed) return parsed
+  }
+  if (process.platform !== 'win32') return null
+  try {
+    const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'
+    const enable = spawnSync('reg.exe', ['query', key, '/v', 'ProxyEnable'], { encoding: 'utf8', windowsHide: true })
+    const enableText = `${enable.stdout || ''}`
+    if (!/ProxyEnable\s+REG_DWORD\s+(?:0x)?1\b/i.test(enableText)) return null
+    const server = spawnSync('reg.exe', ['query', key, '/v', 'ProxyServer'], { encoding: 'utf8', windowsHide: true })
+    const match = `${server.stdout || ''}`.match(/ProxyServer\s+REG_(?:SZ|EXPAND_SZ)\s+([^\r\n]+)/i)
+    if (!match) return null
+    let value = match[1].trim()
+    if (value.includes('=')) {
+      const map = new Map()
+      for (const part of value.split(';')) {
+        const index = part.indexOf('=')
+        if (index > 0) map.set(part.slice(0, index).trim().toLowerCase(), part.slice(index + 1).trim())
+      }
+      value = (isHttps ? map.get('https') : map.get('http')) || map.get('http') || map.get('https') || ''
+    }
+    return normalizeProxyUrl(value)
+  } catch {
+    return null
+  }
+}
+
+function fetchTextThroughProxy(targetUrl, headers, proxy, timeoutMs, options) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(targetUrl)
+    const isHttps = target.protocol === 'https:'
+    const targetPort = Number(target.port) || (isHttps ? 443 : 80)
+    const method = options && typeof options.method === 'string' && options.method ? options.method.toUpperCase() : 'GET'
+    const requestBody = options && options.body !== undefined && options.body !== null ? Buffer.from(String(options.body), 'utf8') : null
+    let settled = false
+    let timer = null
+    let tunnelReq = null
+    let tunneled = null
+    const finish = (fn, value) => {
+      if (settled) return
+      settled = true
+      if (timer) clearTimeout(timer)
+      try { tunnelReq?.destroy() } catch {}
+      try { tunneled?.destroy() } catch {}
+      fn(value)
+    }
+    timer = setTimeout(() => finish(reject, Object.assign(new Error('Gemini request timed out'), { name: 'AbortError' })), timeoutMs)
+    const proxyHeaders = { Host: `${target.hostname}:${targetPort}` }
+    if (proxy.username) {
+      const user = decodeURIComponent(proxy.username)
+      const pass = decodeURIComponent(proxy.password)
+      proxyHeaders['Proxy-Authorization'] = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`
+    }
+    const connectTransport = proxy.protocol === 'https:' ? https : http
+    tunnelReq = connectTransport.request({
+      host: proxy.hostname,
+      port: Number(proxy.port) || (proxy.protocol === 'https:' ? 443 : 80),
+      method: 'CONNECT',
+      path: `${target.hostname}:${targetPort}`,
+      headers: proxyHeaders,
+    })
+    tunnelReq.once('connect', (tunnelResponse, socket, head) => {
+      if (tunnelResponse.statusCode !== 200) {
+        socket.destroy()
+        finish(reject, new Error(`Proxy CONNECT returned HTTP ${tunnelResponse.statusCode}`))
+        return
+      }
+      tunneled = isHttps ? tls.connect({ socket, servername: target.hostname }) : socket
+      let responseBuffer = Buffer.alloc(0)
+      const parseResponse = () => {
+        const separator = responseBuffer.indexOf('\r\n\r\n')
+        if (separator < 0) {
+          finish(reject, new Error('Malformed Gemini HTTP response'))
+          return
+        }
+        const lines = responseBuffer.subarray(0, separator).toString('latin1').split('\r\n')
+        const statusMatch = lines[0].match(/^HTTP\/\d(?:\.\d)?\s+(\d{3})\b/)
+        if (!statusMatch) {
+          finish(reject, new Error('Malformed Gemini HTTP status line'))
+          return
+        }
+        const status = Number(statusMatch[1])
+        const responseHeaders = {}
+        for (let i = 1; i < lines.length; i++) {
+          const colon = lines[i].indexOf(':')
+          if (colon > 0) responseHeaders[lines[i].slice(0, colon).trim().toLowerCase()] = lines[i].slice(colon + 1).trim()
+        }
+        let body = responseBuffer.subarray(separator + 4)
+        if (/chunked/i.test(responseHeaders['transfer-encoding'] || '')) {
+          const chunks = []
+          let pos = 0
+          while (pos < body.length) {
+            const lineEnd = body.indexOf('\r\n', pos)
+            if (lineEnd < 0) {
+              finish(reject, new Error('Incomplete chunked Gemini response'))
+              return
+            }
+            const size = Number.parseInt(body.subarray(pos, lineEnd).toString('ascii').split(';')[0].trim(), 16)
+            if (!Number.isFinite(size)) {
+              finish(reject, new Error('Malformed chunked Gemini response'))
+              return
+            }
+            pos = lineEnd + 2
+            if (size === 0) break
+            if (pos + size > body.length) {
+              finish(reject, new Error('Incomplete chunked Gemini response'))
+              return
+            }
+            chunks.push(body.subarray(pos, pos + size))
+            pos += size + 2
+          }
+          body = Buffer.concat(chunks)
+        } else if (responseHeaders['content-length'] !== undefined) {
+          const length = Number(responseHeaders['content-length'])
+          if (Number.isFinite(length) && body.length >= length) body = body.subarray(0, length)
+        }
+        finish(resolve, { ok: status >= 200 && status < 300, status, text: body.toString('utf8') })
+      }
+      const send = () => {
+        const lines = [`${method} ${target.pathname}${target.search} HTTP/1.1`, `Host: ${target.host}`, 'Connection: close']
+        let hasContentLength = false
+        for (const [name, value] of Object.entries({ ...headers })) {
+          const lower = name.toLowerCase()
+          if (lower === 'host' || lower === 'connection') continue
+          if (lower === 'content-length') hasContentLength = true
+          lines.push(`${name}: ${value}`)
+        }
+        if (requestBody && !hasContentLength) lines.push(`Content-Length: ${requestBody.length}`)
+        tunneled.write(`${lines.join('\r\n')}\r\n\r\n`)
+        if (requestBody) tunneled.write(requestBody)
+      }
+      if (isHttps) {
+        tunneled.once('secureConnect', () => {
+          if (head && head.length > 0) tunneled.write(head)
+          send()
+        })
+      } else {
+        if (head && head.length > 0) tunneled.write(head)
+        send()
+      }
+      tunneled.on('data', (chunk) => { responseBuffer = Buffer.concat([responseBuffer, chunk]) })
+      tunneled.on('end', () => { if (!settled) parseResponse() })
+      tunneled.on('close', () => { if (!settled) finish(reject, new Error('Gemini connection closed before the response completed')) })
+      tunneled.on('error', (error) => finish(reject, error))
+    })
+    tunnelReq.once('error', (error) => finish(reject, error))
+    tunnelReq.end()
+  })
+}
+
+async function fetchTextForGemini(url, headers, timeoutMs, options) {
+  const requestOptions = options && typeof options === 'object' ? options : {}
+  const proxy = systemProxyFor(url)
+  if (proxy) return fetchTextThroughProxy(url, headers, proxy, timeoutMs, requestOptions)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const init = { headers, signal: controller.signal }
+    if (typeof requestOptions.method === 'string' && requestOptions.method) init.method = requestOptions.method
+    if (requestOptions.body !== undefined && requestOptions.body !== null) init.body = requestOptions.body
+    const upstream = await fetch(url, init)
+    const text = await upstream.text()
+    return { ok: upstream.ok, status: upstream.status, text }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function readGeminiModels(apiKey, endpoint) {
+  const url = `${endpoint}${endpoint.includes('?') ? '&' : '?'}pageSize=1000`
+  let upstream
+  let text
+  try {
+    const response = await fetchTextForGemini(url, { accept: 'application/json', 'x-goog-api-key': apiKey }, REQUEST_TIMEOUT_MS)
+    upstream = response
+    text = response.text
+  } catch (error) {
+    const aborted = error && (error.name === 'AbortError' || error.name === 'TimeoutError')
+    return {
+      ok: false,
+      code: aborted ? 'TIMEOUT' : 'UPSTREAM_UNREACHABLE',
+      message: error && error.message ? error.message : 'Gemini models request failed',
+    }
+  }
+  let payload = null
+  try {
+    payload = JSON.parse(text)
+  } catch {
+    payload = null
+  }
+  if (!upstream.ok) {
+    const invalid = upstream.status === 400 || upstream.status === 401 || upstream.status === 403
+    const upstreamMessage = payload && payload.error && typeof payload.error.message === 'string'
+      ? payload.error.message.slice(0, 200)
+      : ''
+    return {
+      ok: false,
+      code: invalid ? 'INVALID_KEY' : `UPSTREAM_HTTP_${upstream.status}`,
+      status: upstream.status,
+      message: upstreamMessage || `Gemini API returned HTTP ${upstream.status}`,
+    }
+  }
+  if (!payload || typeof payload !== 'object') return { ok: false, code: 'EMPTY_RESPONSE', message: '' }
+  return { ok: true, ...normalizeGeminiModels(payload) }
+}
+
+function geminiStatusCacheFile() {
+  const dshHome = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
+  return path.join(dshHome, 'plugins', 'minimax-quota', 'gemini-status-cache.json')
+}
+
+function geminiStatusFingerprint(apiKey, endpoint) {
+  // The cache never stores the API key; this digest only invalidates it when
+  // the key or endpoint changes. Do not return it to the browser.
+  return crypto.createHash('sha256').update(String(endpoint)).update('\0').update(String(apiKey)).digest('hex')
+}
+
+function cachedGeminiModels(value) {
+  const models = []
+  for (const item of Array.isArray(value) ? value : []) {
+    if (!isPlainRecord(item)) continue
+    const id = normalizeGeminiModelId(item.id)
+    if (!id) continue
+    models.push({
+      id,
+      displayName: typeof item.displayName === 'string' && item.displayName ? item.displayName.slice(0, 200) : id,
+      inputTokenLimit: positiveNumberOrNull(item.inputTokenLimit),
+      outputTokenLimit: positiveNumberOrNull(item.outputTokenLimit),
+    })
+  }
+  return models
+}
+
+function readGeminiStatusCache() {
+  try {
+    const doc = JSON.parse(fs.readFileSync(geminiStatusCacheFile(), 'utf8'))
+    if (!isPlainRecord(doc) || doc.version !== 1 || typeof doc.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(doc.fingerprint)) return null
+    const models = cachedGeminiModels(doc.models)
+    return {
+      version: 1,
+      fingerprint: doc.fingerprint,
+      ok: doc.ok === true && models.length > 0,
+      models,
+      total: Number.isFinite(doc.total) && doc.total >= models.length ? doc.total : models.length,
+      fetchedAt: Number.isFinite(doc.fetchedAt) && doc.fetchedAt > 0 ? doc.fetchedAt : 0,
+      lastAttemptAt: Number.isFinite(doc.lastAttemptAt) && doc.lastAttemptAt > 0 ? doc.lastAttemptAt : 0,
+      code: typeof doc.code === 'string' ? doc.code : '',
+      status: Number.isFinite(doc.status) ? doc.status : undefined,
+      message: typeof doc.message === 'string' ? doc.message.slice(0, 200) : '',
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeGeminiStatusCache(entry) {
+  try {
+    const file = geminiStatusCacheFile()
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, `${JSON.stringify(entry, null, 2)}\n`, 'utf8')
+  } catch {}
+}
+
+async function readGeminiModelsCached(apiKey, endpoint, options = {}) {
+  const force = options && options.force === true
+  const fingerprint = geminiStatusFingerprint(apiKey, endpoint)
+  const cached = readGeminiStatusCache()
+  const matches = Boolean(cached && cached.fingerprint === fingerprint)
+  // A normal open reads only the local cache. A cold start, a previous error
+  // for this key/endpoint, or an explicit refresh reaches the upstream API.
+  if (!force && matches && cached.ok) {
+    return {
+      ok: true, models: cached.models, total: cached.total, fetchedAt: cached.fetchedAt,
+      fromCache: true, cacheState: 'hit',
+    }
+  }
+  const reader = typeof options.reader === 'function' ? options.reader : readGeminiModels
+  const result = await reader(apiKey, endpoint)
+  const now = Date.now()
+  if (result.ok) {
+    const models = cachedGeminiModels(result.models)
+    const total = Number.isFinite(result.total) && result.total >= models.length ? result.total : models.length
+    if (models.length > 0) {
+      writeGeminiStatusCache({ version: 1, fingerprint, ok: true, models, total, fetchedAt: now, lastAttemptAt: now })
+      return { ok: true, models, total, fetchedAt: now, fromCache: false, cacheState: 'refreshed' }
+    }
+  }
+  const fallback = matches ? cached.models : []
+  const fallbackTotal = matches && cached.total >= fallback.length ? cached.total : fallback.length
+  const failure = result.ok
+    ? { ok: false, code: 'EMPTY_RESPONSE', message: 'Gemini returned no text-generation models' }
+    : result
+  if (fallback.length > 0) {
+    writeGeminiStatusCache({
+      version: 1, fingerprint, ok: false, models: fallback, total: fallbackTotal,
+      fetchedAt: matches ? cached.fetchedAt : 0, lastAttemptAt: now,
+      code: failure.code || 'UPSTREAM_ERROR', status: failure.status, message: failure.message || '',
+    })
+  } else {
+    try { fs.rmSync(geminiStatusCacheFile(), { force: true }) } catch {}
+  }
+  return {
+    ...failure, ok: false, models: [], cachedModels: fallback, total: fallbackTotal,
+    fetchedAt: now, fromCache: false, cacheState: fallback.length > 0 ? 'stale' : 'error',
+  }
+}
+
+/* ------------------------------------------------------------------ Gemini free-tier limits (Cloud Quotas) */
+
+const GEMINI_FREE_TIER_QUOTA_FIELDS = [
+  { field: 'rpm', pattern: /^GenerateRequestsPerMinutePerProjectPerModel.*FreeTier$/i },
+  { field: 'tpm', pattern: /^GenerateContentInputTokensPerModelPerMinute.*FreeTier$/i },
+  { field: 'rpd', pattern: /^GenerateRequestsPerDayPerProjectPerModel.*FreeTier$/i },
+  { field: 'tpd', pattern: /^GenerateContentInputTokensPerModelPerDay.*FreeTier$/i },
+]
+const googleTokenCache = new Map()
+const geminiQuotaCache = new Map()
+
+function quotaLimitNumber(raw) {
+  if (raw === undefined || raw === null || raw === '') return null
+  const value = Number(raw)
+  if (!Number.isFinite(value)) return null
+  if (value === -1) return -1 // Cloud Quotas uses -1 for "unlimited".
+  return value >= 0 ? value : null
+}
+
+/** Keep only model-level free-tier ceilings; usage numbers are not part of this payload. */
+export function normalizeGeminiQuotaLimits(quotaInfos) {
+  const list = Array.isArray(quotaInfos) ? quotaInfos : []
+  const rows = new Map()
+  for (const info of list) {
+    if (!info || typeof info.quotaId !== 'string') continue
+    const spec = GEMINI_FREE_TIER_QUOTA_FIELDS.find((item) => item.pattern.test(info.quotaId))
+    if (!spec) continue
+    const entries = Array.isArray(info.dimensionsInfos) ? info.dimensionsInfos : []
+    for (const entry of entries) {
+      const model = entry && entry.dimensions && typeof entry.dimensions.model === 'string' ? entry.dimensions.model.trim() : ''
+      if (!model || model.length > 200) continue
+      const value = quotaLimitNumber(entry.details ? entry.details.value : null)
+      if (value === null) continue
+      let row = rows.get(model)
+      if (!row) {
+        row = { model, rpm: null, tpm: null, rpd: null, tpd: null }
+        rows.set(model, row)
+      }
+      row[spec.field] = value
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.model.localeCompare(b.model))
+}
+
+function googleServiceFingerprint(account) {
+  return crypto.createHash('sha256').update(String(account.private_key)).digest('hex').slice(0, 16)
+}
+
+async function resolveGeminiQuotaAccount(ctx, credentialRef) {
+  let resolved = null
+  try {
+    resolved = await ctx.credentials.resolve(credentialRef)
+  } catch {}
+  const value = resolved ? resolved.value : null
+  if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) {
+    return { ok: false, code: 'QUOTA_KEY_MISSING' }
+  }
+  let account = null
+  try {
+    account = typeof value === 'string' ? JSON.parse(value.trim()) : value
+  } catch {
+    return { ok: false, code: 'QUOTA_KEY_INVALID' }
+  }
+  if (!account || typeof account !== 'object'
+    || (account.type !== undefined && account.type !== 'service_account')
+    || typeof account.client_email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.client_email)
+    || typeof account.project_id !== 'string' || !/^[A-Za-z0-9._:-]{1,100}$/.test(account.project_id)
+    || typeof account.private_key !== 'string' || !/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(account.private_key)) {
+    return { ok: false, code: 'QUOTA_KEY_INVALID' }
+  }
+  return { ok: true, account }
+}
+
+function googleAssertion(account) {
+  const now = Math.floor(Date.now() / 1000)
+  const encode = (value) => Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
+  const header = encode({ alg: 'RS256', typ: 'JWT' })
+  const claims = encode({
+    iss: account.client_email,
+    scope: GOOGLE_CLOUD_PLATFORM_SCOPE,
+    aud: GOOGLE_OAUTH_TOKEN_ENDPOINT,
+    iat: now - 30,
+    exp: now + 3600,
+  })
+  const unsigned = `${header}.${claims}`
+  const signature = crypto.createSign('RSA-SHA256').update(unsigned).sign(account.private_key).toString('base64url')
+  return `${unsigned}.${signature}`
+}
+
+function googleErrorDetail(payload, fallback) {
+  if (payload && typeof payload === 'object') {
+    let candidate = payload.error_description
+    if (!candidate && typeof payload.error === 'string') candidate = payload.error
+    if (!candidate && payload.error && typeof payload.error === 'object') candidate = payload.error.message
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim().slice(0, 300)
+  }
+  return fallback
+}
+
+function googleTransportFailure(error) {
+  const aborted = error && (error.name === 'AbortError' || error.name === 'TimeoutError')
+  return {
+    ok: false,
+    code: aborted ? 'QUOTA_TIMEOUT' : 'QUOTA_UNREACHABLE',
+    message: error && error.message ? String(error.message).slice(0, 200) : '',
+  }
+}
+
+async function readGoogleAccessToken(account) {
+  const cacheKey = `${account.client_email}|${googleServiceFingerprint(account)}`
+  const cached = googleTokenCache.get(cacheKey)
+  if (cached && cached.expiresAt > Date.now() + 30000) return { ok: true, token: cached.token }
+  let assertion = ''
+  try {
+    assertion = googleAssertion(account)
+  } catch {
+    return { ok: false, code: 'QUOTA_KEY_INVALID' }
+  }
+  const body = new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion,
+  }).toString()
+  let response = null
+  try {
+    response = await fetchTextForGemini(
+      GOOGLE_OAUTH_TOKEN_ENDPOINT,
+      { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
+      REQUEST_TIMEOUT_MS,
+      { method: 'POST', body },
+    )
+  } catch (error) {
+    return googleTransportFailure(error)
+  }
+  let payload = null
+  try {
+    payload = JSON.parse(response.text)
+  } catch {}
+  const token = payload && typeof payload.access_token === 'string' ? payload.access_token : ''
+  if (!response.ok || !token) {
+    return {
+      ok: false,
+      code: 'QUOTA_AUTH_FAILED',
+      status: response.status,
+      message: googleErrorDetail(payload, `OAuth token endpoint returned HTTP ${response.status}`),
+    }
+  }
+  const expiresIn = Number(payload.expires_in)
+  const lifetimeMs = (Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 3600) * 1000
+  googleTokenCache.set(cacheKey, { token, expiresAt: Date.now() + lifetimeMs })
+  return { ok: true, token }
+}
+
+async function readGeminiQuotaInfos(projectId, accessToken) {
+  const quotaInfos = []
+  let pageToken = ''
+  for (let page = 0; page < 20; page++) {
+    const url = `${GOOGLE_CLOUD_QUOTA_API}/projects/${encodeURIComponent(projectId)}/locations/global/services/${GEMINI_QUOTA_SERVICE}/quotaInfos`
+      + `?pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`
+    let response = null
+    try {
+      response = await fetchTextForGemini(url, { accept: 'application/json', authorization: `Bearer ${accessToken}` }, REQUEST_TIMEOUT_MS)
+    } catch (error) {
+      return googleTransportFailure(error)
+    }
+    let payload = null
+    try {
+      payload = JSON.parse(response.text)
+    } catch {}
+    if (!response.ok) {
+      const forbidden = response.status === 401 || response.status === 403
+      return {
+        ok: false,
+        code: forbidden ? 'QUOTA_PERMISSION_DENIED' : `QUOTA_HTTP_${response.status}`,
+        status: response.status,
+        message: googleErrorDetail(payload, `Cloud Quotas returned HTTP ${response.status}`),
+      }
+    }
+    if (!payload || typeof payload !== 'object') return { ok: false, code: 'QUOTA_BAD_RESPONSE' }
+    if (Array.isArray(payload.quotaInfos)) quotaInfos.push(...payload.quotaInfos)
+    if (typeof payload.nextPageToken !== 'string' || !payload.nextPageToken) break
+    pageToken = payload.nextPageToken
+  }
+  return { ok: true, quotaInfos }
+}
+
+async function readGeminiQuotaLimits(ctx, credentialRef, options) {
+  try {
+    const resolved = await resolveGeminiQuotaAccount(ctx, credentialRef)
+    if (!resolved.ok) return resolved
+    const account = resolved.account
+    const projectId = account.project_id
+    const cacheKey = `${projectId}|${account.client_email}|${googleServiceFingerprint(account)}`
+    const cached = geminiQuotaCache.get(cacheKey)
+    if (!(options && options.force) && cached && Date.now() - cached.fetchedAt < GEMINI_QUOTA_CACHE_MS) {
+      return { ok: true, projectId, source: 'Google Cloud Quotas', fetchedAt: cached.fetchedAt, freeTier: cached.freeTier, cached: true }
+    }
+    const tokenResult = await readGoogleAccessToken(account)
+    if (!tokenResult.ok) return { ...tokenResult, projectId }
+    const infosResult = await readGeminiQuotaInfos(projectId, tokenResult.token)
+    if (!infosResult.ok) return { ...infosResult, projectId }
+    const freeTier = normalizeGeminiQuotaLimits(infosResult.quotaInfos)
+    if (freeTier.length === 0) return { ok: false, code: 'QUOTA_EMPTY', projectId }
+    const fetchedAt = Date.now()
+    geminiQuotaCache.set(cacheKey, { fetchedAt, freeTier })
+    return { ok: true, projectId, source: 'Google Cloud Quotas', fetchedAt, freeTier }
+  } catch (error) {
+    return { ok: false, code: 'QUOTA_INTERNAL', message: error && error.message ? String(error.message).slice(0, 200) : '' }
+  }
+}
+
+async function handleGeminiStatus(ctx, credentialRef, endpoint, fallbackModel, quotaCredentialRef, req, res) {
+  if ((req.method || 'GET') !== 'GET') return methodNotAllowed(res)
+  try {
+    let force = false
+    try {
+      force = new URL(req.url || '/', 'http://localhost').searchParams.get('refresh') === '1'
+    } catch {}
+    const quotaPromise = readGeminiQuotaLimits(ctx, quotaCredentialRef, { force })
+    const visibility = await readGeminiVisibility(ctx, { force })
+    let masked = null
+    try {
+      const info = await ctx.credentials.describe(credentialRef)
+      masked = info && typeof info.masked === 'string' && info.masked.length > 0 ? info.masked : null
+    } catch {}
+    let resolved = null
+    try {
+      resolved = await ctx.credentials.resolve(credentialRef)
+    } catch {}
+    const apiKey = resolved && typeof resolved.value === 'string' ? resolved.value.trim() : ''
+    const selectedModel = readGeminiSelection(fallbackModel)
+    const base = { ok: true, masked, selectedModel, ...visibility }
+    if (!apiKey) {
+      const quotaLimits = await quotaPromise
+      sendJson(res, 200, {
+        ...base,
+        quotaSupported: Boolean(quotaLimits && quotaLimits.ok),
+        quotaLimits,
+        configured: false,
+        verified: false,
+        code: 'MISSING_CREDENTIAL',
+        models: [],
+        modelCount: 0,
+        totalModelCount: 0,
+        fetchedAt: Date.now(),
+      })
+      return
+    }
+    const [result, quotaLimits] = await Promise.all([readGeminiModelsCached(apiKey, endpoint, { force }), quotaPromise])
+    const withQuota = { ...base, quotaSupported: Boolean(quotaLimits && quotaLimits.ok), quotaLimits }
+    if (!result.ok) {
+      const cachedModels = Array.isArray(result.cachedModels) ? result.cachedModels : []
+      sendJson(res, 200, {
+        ...withQuota,
+        configured: true,
+        verified: false,
+        code: result.code,
+        status: result.status,
+        message: result.message || '',
+        models: cachedModels,
+        modelCount: cachedModels.length,
+        totalModelCount: result.total || cachedModels.length,
+        fetchedAt: Date.now(),
+        modelSource: cachedModels.length > 0 ? 'cache' : 'upstream',
+        cacheState: result.cacheState || 'error',
+      })
+      return
+    }
+    sendJson(res, 200, {
+      ...withQuota,
+      configured: true,
+      verified: true,
+      models: result.models,
+      modelCount: result.models.length,
+      totalModelCount: result.total,
+      fetchedAt: result.fetchedAt || Date.now(),
+      modelSource: result.fromCache ? 'cache' : 'upstream',
+      cacheState: result.cacheState || (result.fromCache ? 'hit' : 'refreshed'),
+    })
+  } catch (error) {
+    sendJson(res, 500, { ok: false, code: 'INTERNAL', message: error && error.message ? error.message : String(error) })
+  }
+}
+
+async function handleModelVisibilityStatus(ctx, providerName, req, res) {
+  if ((req.method || 'GET') !== 'GET') return methodNotAllowed(res)
+  if (!visibilityProvider(providerName)) {
+    sendJson(res, 400, { ok: false, code: 'UNKNOWN_PROVIDER', message: 'Unknown model visibility provider' })
+    return
+  }
+  let force = false
+  try {
+    force = new URL(req.url || '/', 'http://localhost').searchParams.get('refresh') === '1'
+  } catch {}
+  const visibility = await readModelVisibility(ctx, providerName, { force })
+  sendJson(res, 200, { ok: true, ...visibility })
+}
+
+async function handleModelVisibility(ctx, providerName, req, res) {
+  if ((req.method || 'GET') !== 'POST') return methodNotAllowed(res, 'POST')
+  const cfg = visibilityProvider(providerName)
+  if (!cfg) {
+    sendJson(res, 400, { ok: false, code: 'UNKNOWN_PROVIDER', message: 'Unknown model visibility provider' })
+    return
+  }
+  let body = null
+  try {
+    body = await readJsonBody(req)
+  } catch {
+    sendJson(res, 400, { ok: false, code: 'INVALID_REQUEST' })
+    return
+  }
+  const requested = body && Array.isArray(body.models) ? body.models : []
+  const ids = []
+  for (const value of requested) {
+    const id = normalizeGeminiModelId(value)
+    if (!id || ids.includes(id)) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_MODELS', message: 'Choose at least one valid model without duplicates' })
+      return
+    }
+    ids.push(id)
+  }
+  if (ids.length === 0) {
+    sendJson(res, 400, { ok: false, code: 'INVALID_MODELS', message: 'Choose at least one model' })
+    return
+  }
+  try {
+    const editor = optionalService(ctx, 'configEditor')
+    const llm = optionalService(ctx, 'llm')
+    if (!editor || typeof editor.edit !== 'function' || typeof editor.entries !== 'function'
+      || !llm || typeof llm.listModels !== 'function') {
+      sendJson(res, 503, { ok: false, code: 'VISIBILITY_UNAVAILABLE', message: 'The DSH model catalog or configuration editor is unavailable' })
+      return
+    }
+    const entry = findModelProviderEntry(editor, cfg)
+    if (!entry) {
+      sendJson(res, 503, { ok: false, code: 'VISIBILITY_UNAVAILABLE', message: `The ${cfg.entryId} provider entry was not found` })
+      return
+    }
+    const live = await readInstalledModelChoices(ctx, cfg)
+    if (!live.ok) {
+      sendJson(res, 503, { ok: false, code: 'CATALOG_UNAVAILABLE', message: live.message })
+      return
+    }
+    const stored = readModelVisibilityState(providerName)
+    const explicit = readConfiguredModelState(entry, cfg)
+    const availableModels = collectAvailableModelChoices(cfg, live, stored, explicit)
+    const allowed = new Set(availableModels.map((item) => item.id))
+    if (!ids.every((id) => allowed.has(id))) {
+      sendJson(res, 400, { ok: false, code: 'INVALID_MODELS', message: `A chosen model is not present in the installed ${cfg.providerId} provider catalog` })
+      return
+    }
+    const availableIds = availableModels.map((item) => item.id)
+    const rawOverrides = filterOverrideCache(mergeOverrideMaps(stored.overrides, explicit.overrides), availableIds)
+    // Cache the full catalog before narrowing the provider, so unchecked models
+    // remain available for re-selection after the live catalog contains only the subset.
+    try {
+      writeModelVisibilityState(providerName, availableModels, ids, rawOverrides, { lastVerifiedAt: Date.now() })
+    } catch (error) {
+      sendJson(res, 500, { ok: false, code: 'STATE_WRITE_FAILED', message: error && error.message ? String(error.message).slice(0, 200) : '' })
+      return
+    }
+    const restoreVisibilityCache = () => {
+      try {
+        writeModelVisibilityState(providerName, availableModels, explicit.ids || stored.selected, rawOverrides, {
+          refreshError: stored.refreshError, lastError: stored.lastError, lastVerifiedAt: stored.lastVerifiedAt,
+        })
+      } catch {}
+    }
+    const restoreProviderConfig = async () => {
+      try {
+        await editor.edit(entry, (current) => {
+          const next = structuredClone(current && typeof current === 'object' && !Array.isArray(current) ? current : {})
+          if (cfg.kind === 'minimax-overrides') {
+            next.modelOverrides = Array.isArray(explicit.raw) ? structuredClone(explicit.raw) : []
+            return next
+          }
+          const providers = isPlainRecord(next.providers) ? next.providers : {}
+          const target = isPlainRecord(providers[cfg.providerId]) ? providers[cfg.providerId] : {}
+          if (Array.isArray(explicit.raw)) target.models = structuredClone(explicit.raw)
+          else delete target.models
+          providers[cfg.providerId] = target
+          next.providers = providers
+          return next
+        })
+      } catch {}
+    }
+    try {
+      await editor.edit(entry, (current) => {
+        const next = structuredClone(current && typeof current === 'object' && !Array.isArray(current) ? current : {})
+        if (cfg.kind === 'minimax-overrides') {
+          const previous = new Map()
+          for (const row of Array.isArray(next.modelOverrides) ? next.modelOverrides : []) {
+            const id = normalizeGeminiModelId(row && row.id)
+            if (id && isPlainRecord(row)) previous.set(id, row)
+          }
+          for (const [id, row] of Object.entries(mergeOverrideMaps(rawOverrides))) {
+            if (!previous.has(id)) previous.set(id, row)
+          }
+          next.modelOverrides = ids.map((id) => previous.has(id) ? structuredClone(previous.get(id)) : { id })
+          return next
+        }
+        const providers = isPlainRecord(next.providers) ? next.providers : {}
+        const target = isPlainRecord(providers[cfg.providerId]) ? providers[cfg.providerId] : {}
+        const previous = new Map()
+        for (const item of Array.isArray(target.models) ? target.models : []) {
+          if (isPlainRecord(item) && typeof item.id === 'string') previous.set(item.id, item)
+        }
+        for (const [id, item] of Object.entries(mergeOverrideMaps(rawOverrides))) {
+          if (!previous.has(id)) previous.set(id, item)
+        }
+        target.models = ids.map((id) => {
+          const old = previous.get(id)
+          return old ? structuredClone(old) : { id }
+        })
+        providers[cfg.providerId] = target
+        next.providers = providers
+        return next
+      })
+    } catch (error) {
+      restoreVisibilityCache()
+      sendJson(res, 500, { ok: false, code: 'VISIBILITY_UPDATE_FAILED', message: error && error.message ? String(error.message).slice(0, 300) : '' })
+      return
+    }
+    const maxAttempts = cfg.kind === 'minimax-overrides' ? 80 : 30
+    const delayMs = cfg.kind === 'minimax-overrides' ? 150 : 100
+    let updated = null
+    let actualIds = []
+    const expected = new Set(ids)
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      updated = await readInstalledModelChoices(ctx, cfg)
+      actualIds = updated.ok ? updated.models.map((item) => item.id) : []
+      if (updated.ok && actualIds.length === expected.size && actualIds.every((id) => expected.has(id))) break
+      await new Promise((resolve) => setTimeout(resolve, delayMs))
+    }
+    if (!updated || !updated.ok || actualIds.length !== expected.size || !actualIds.every((id) => expected.has(id))) {
+      await restoreProviderConfig()
+      restoreVisibilityCache()
+      sendJson(res, 502, {
+        ok: false,
+        code: 'VISIBILITY_VERIFY_FAILED',
+        message: `Expected ${ids.length} visible models, found ${actualIds.length}`,
+      })
+      return
+    }
+    sendJson(res, 200, {
+      ok: true,
+      provider: providerName,
+      saved: true,
+      visibleModels: actualIds,
+      availableModels,
+      visibilitySupported: true,
+      visibilityExplicit: true,
+    })
+  } catch (error) {
+    sendJson(res, 500, { ok: false, code: 'INTERNAL', message: error && error.message ? String(error.message).slice(0, 300) : '' })
+  }
+}
+
+async function handleGeminiVisibleModels(ctx, req, res) {
+  return handleModelVisibility(ctx, 'google', req, res)
+}
+
+async function handleGeminiModel(ctx, credentialRef, endpoint, req, res) {
+  if ((req.method || 'GET') !== 'POST') return methodNotAllowed(res, 'POST')
+  let body = null
+  try {
+    body = await readJsonBody(req)
+  } catch {
+    sendJson(res, 400, { ok: false, code: 'INVALID_REQUEST' })
+    return
+  }
+  const model = body && typeof body.model === 'string' ? body.model.trim() : ''
+  if (!model || model.length > 200 || !/^[A-Za-z0-9._-]+$/.test(model)) {
+    sendJson(res, 400, { ok: false, code: 'INVALID_MODEL' })
+    return
+  }
+  try {
+    let resolved = null
+    try {
+      resolved = await ctx.credentials.resolve(credentialRef)
+    } catch {}
+    const apiKey = resolved && typeof resolved.value === 'string' ? resolved.value.trim() : ''
+    if (!apiKey) {
+      sendJson(res, 400, { ok: false, code: 'GEMINI_KEY_REQUIRED' })
+      return
+    }
+    const result = await readGeminiModels(apiKey, endpoint)
+    if (!result.ok) {
+      sendJson(res, result.code === 'INVALID_KEY' ? 400 : 502, {
+        ok: false,
+        code: result.code,
+        status: result.status,
+        message: result.message || '',
+      })
+      return
+    }
+    if (!result.models.some((item) => item.id === model)) {
+      sendJson(res, 400, { ok: false, code: 'MODEL_NOT_AVAILABLE', message: 'The model is not offered for this Gemini key' })
+      return
+    }
+    try {
+      writeGeminiSelection(model)
+    } catch (error) {
+      sendJson(res, 500, { ok: false, code: 'STATE_WRITE_FAILED', message: error && error.message ? error.message : String(error) })
+      return
+    }
+    sendJson(res, 200, { ok: true, saved: true, selectedModel: model })
   } catch (error) {
     sendJson(res, 500, { ok: false, code: 'INTERNAL', message: error && error.message ? error.message : String(error) })
   }
@@ -1196,6 +2384,18 @@ export function apply(ctx, config) {
   const copilotUsageEndpoint = typeof settings.copilotUsageEndpoint === 'string' && settings.copilotUsageEndpoint
     ? settings.copilotUsageEndpoint
     : ''
+  const geminiRef = typeof settings.geminiCredentialRef === 'string' && settings.geminiCredentialRef
+    ? settings.geminiCredentialRef
+    : DEFAULT_GEMINI_CREDENTIAL_REF
+  const geminiModelsEndpoint = typeof settings.geminiModelsEndpoint === 'string' && settings.geminiModelsEndpoint
+    ? settings.geminiModelsEndpoint
+    : DEFAULT_GEMINI_MODELS_ENDPOINT
+  const geminiDefaultModel = typeof settings.geminiModel === 'string' && settings.geminiModel
+    ? settings.geminiModel
+    : DEFAULT_GEMINI_MODEL
+  const geminiQuotaRef = typeof settings.geminiQuotaCredentialRef === 'string' && settings.geminiQuotaCredentialRef
+    ? settings.geminiQuotaCredentialRef
+    : DEFAULT_GEMINI_QUOTA_CREDENTIAL_REF
 
   const loginManager = createQianfanLoginManager(ctx, {
     credentialRef: qianfanRef,
@@ -1219,6 +2419,15 @@ export function apply(ctx, config) {
     register('/plugins/minimax-quota/usage', (req, res) => handleMinimax(ctx, minimaxRef, minimaxEndpoint, req, res))
     register('/plugins/minimax-quota/qianfan-usage', (req, res) => handleQianfan(ctx, qianfanRef, qianfanEndpoint, req, res))
     register('/plugins/minimax-quota/copilot-usage', (req, res) => handleCopilotUsage(ctx, copilotUsageEndpoint, req, res))
+    register('/plugins/minimax-quota/gemini-status', (req, res) => handleGeminiStatus(ctx, geminiRef, geminiModelsEndpoint, geminiDefaultModel, geminiQuotaRef, req, res))
+    register('/plugins/minimax-quota/gemini-model', (req, res) => handleGeminiModel(ctx, geminiRef, geminiModelsEndpoint, req, res))
+    register('/plugins/minimax-quota/gemini-visible-models', (req, res) => handleGeminiVisibleModels(ctx, req, res))
+    for (const providerName of Object.keys(MODEL_VISIBILITY_PROVIDERS)) {
+      register(`/plugins/minimax-quota/model-visibility/${providerName}`, (req, res) => {
+        if ((req.method || 'GET') === 'POST') return handleModelVisibility(ctx, providerName, req, res)
+        return handleModelVisibilityStatus(ctx, providerName, req, res)
+      })
+    }
     register('/plugins/minimax-quota/qianfan-cookie', (req, res) => handleQianfanCookie(ctx, qianfanRef, req, res))
     register('/plugins/minimax-quota/credentials', (req, res) => handleCredentials(
       ctx,

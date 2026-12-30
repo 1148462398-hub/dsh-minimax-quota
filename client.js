@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'minimax-quota'
     const POLL_MS = 60000
-    const PROVIDERS = ['minimax', 'qianfan']
+    const PROVIDERS = ['minimax', 'qianfan', 'gemini']
     const QUOTA_PROVIDERS = ['minimax', 'qianfan', 'copilot']
     const USAGE_PATHS = {
       minimax: '/plugins/minimax-quota/usage',
@@ -24,6 +24,8 @@ window.__ModuleLoader__.load({
     const OAUTH_START_PATH = '/plugins/minimax-quota/oauth/start'
     const OAUTH_ANSWER_PATH = '/plugins/minimax-quota/oauth/answer'
     const OAUTH_CANCEL_PATH = '/plugins/minimax-quota/oauth/cancel'
+    const GEMINI_STATUS_PATH = '/plugins/minimax-quota/gemini-status'
+    const GEMINI_VISIBLE_MODELS_PATH = '/plugins/minimax-quota/gemini-visible-models'
     const REFRESH_EVENT = 'minimax-quota:refresh'
 
     const zh = {
@@ -44,6 +46,7 @@ window.__ModuleLoader__.load({
       'provider.minimax': 'MiniMax',
       'provider.qianfan': '千帆',
       'provider.copilot': 'Copilot',
+      'provider.gemini': 'Gemini',
       'provider.switchAria': '切换额度来源',
       'panel.title': '订阅额度',
       'panel.subtitle.minimax': 'MiniMax M Plan · 5 小时与本周窗口',
@@ -213,6 +216,77 @@ window.__ModuleLoader__.load({
       'oauth.alreadyRunning': '已有登录流程进行中，请先完成或取消。',
       'oauth.unavailable': '当前 DSH 无法使用该 OAuth 登录流程。',
       'oauth.hostUnreachable': '无法连接插件 Host，请刷新页面重试。',
+      'gemini.title': 'Gemini 状态',
+      'gemini.description': 'Google Gemini Developer API：复用凭据库中的 GOOGLE_API_KEY（与 Gemini 模型提供商共用），验证 Key、列出可用的文本生成模型，并从 Google Cloud Quotas 读取项目免费层上限（不含已用量）。勾选要显示的 Gemini 模型后，DSH 对话框下方的模型选择器只列出勾选项。',
+      'gemini.keyLabel': 'API Key（GOOGLE_API_KEY）',
+      'gemini.verified': '验证通过',
+      'gemini.unverified': '未验证',
+      'gemini.checking': '检查中…',
+      'gemini.modelCount': '可用文本模型：{count} 个（接口共返回 {total} 个）',
+      'gemini.modelLabel': '对话框显示的 Gemini 模型',
+      'gemini.modelHint': '在 DSH 对话框下方的模型选择器中只显示勾选的 Gemini 模型，保存后生效。此设置不会切换当前会话或默认模型。',
+      'gemini.checkedCount': '已勾选 {count} / {total}',
+      'gemini.selectAll': '全选',
+      'gemini.resetChecked': '还原',
+      'gemini.save': '保存并应用',
+      'gemini.saving': '应用中…',
+      'gemini.saved': '已应用：对话框显示 {count} 个 Gemini 模型',
+      'gemini.visibleCount': '已保存：对话框显示 {count} 个 Gemini 模型',
+      'gemini.noneSelected': '至少勾选一个模型。',
+      'gemini.noModels': '当前 DSH Gemini 提供商没有可用模型。',
+      'gemini.visibilityUnavailable': '暂时读不到 DSH 模型目录，或配置编辑器不可用；模型显示筛选暂未启用。',
+      'gemini.invalidModels': '所选模型不在当前 DSH Gemini 模型目录中，请刷新后重试。',
+      'gemini.updateFailed': '更新 DSH 模型目录失败：{message}',
+      'gemini.verifyFailed': '配置已提交，但模型目录尚未刷新到预期结果：{message}',
+      'gemini.refresh': '刷新状态',
+      'gemini.refreshing': '刷新中…',
+      'modelVisibility.label': '对话框显示的 {provider} 模型',
+      'modelVisibility.hint': '在 DSH 对话框下方的模型选择器中只显示勾选的 {provider} 模型，保存后生效。此设置不会切换当前会话或默认模型。',
+      'modelVisibility.save': '保存并应用',
+      'modelVisibility.saving': '应用中…',
+      'modelVisibility.refresh': '刷新列表',
+      'modelVisibility.refreshing': '刷新中…',
+      'modelVisibility.saved': '已应用：对话框显示 {count} 个 {provider} 模型',
+      'modelVisibility.visibleCount': '已保存：对话框显示 {count} 个 {provider} 模型',
+      'modelVisibility.noModels': '当前 DSH {provider} 提供商没有可用模型。',
+      'modelVisibility.unavailable': '暂时读不到 DSH {provider} 模型目录，或配置编辑器不可用；模型显示筛选暂未启用。',
+      'modelVisibility.invalidModels': '所选模型不在当前 DSH {provider} 模型目录中，请刷新后重试。',
+      'modelVisibility.updateFailed': '更新 DSH {provider} 模型目录失败：{message}',
+      'modelVisibility.verifyFailed': '配置已提交，但 DSH {provider} 模型目录尚未刷新到预期结果：{message}',
+      'modelVisibility.saveFailed': '保存 {provider} 模型显示设置失败：{message}',
+      'gemini.keyMissing': '未找到 GOOGLE_API_KEY，请先在 DSH 的模型设置中配置 Gemini，或把 Key 写入凭据库。',
+      'gemini.invalidKey': 'Gemini API Key 无效或未授权。',
+      'gemini.upstreamHttp': 'Gemini 接口返回 HTTP {status}。',
+      'gemini.unreachable': '无法连接 Gemini 模型接口：{message}',
+      'gemini.empty': 'Gemini 接口没有返回可用的文本生成模型。',
+      'gemini.invalidModel': '该模型不在当前 Key 的可用列表中。',
+      'gemini.keyRequired': '尚未配置 Gemini API Key。',
+      'gemini.saveFailed': '保存模型选择失败：{message}',
+      'gemini.quotaTitle': '免费层限额（Cloud Quotas）',
+      'gemini.quotaLoading': '正在读取 Cloud Quotas 免费层上限…',
+      'gemini.quotaSource': '项目 {project} · Google Cloud Quotas 返回的免费层上限，只含上限，不含已用量和剩余量。',
+      'gemini.quotaMatched': '匹配到 Cloud Quotas 模型：{model}',
+      'gemini.quotaAlias': '当前模型 {model} 是别名或未在 Cloud Quotas 中单独列出。下面是当前 Key 可用模型中能匹配到的免费层上限：',
+      'gemini.quotaNoMatch': 'Cloud Quotas 没有返回当前 Key 可用模型的免费层数值（Pro、实验或预览模型常为空）。',
+      'gemini.quotaRpm': 'RPM',
+      'gemini.quotaTpm': 'TPM',
+      'gemini.quotaRpd': 'RPD',
+      'gemini.quotaTpd': '每日 Token',
+      'gemini.quotaUnlimited': '不限',
+      'gemini.quotaRpmUnit': '次/分钟',
+      'gemini.quotaRpdUnit': '次/天',
+      'gemini.quotaTpmUnit': 'tokens/分钟',
+      'gemini.quotaTpdUnit': 'tokens/天',
+      'gemini.quotaNote': '说明：数值是 Google Cloud Quotas 返回的免费层上限；「不限」表示配额值为 -1。部分模型或别名没有数值。已用量和剩余量需要项目开通结算后由 Cloud Monitoring 提供，本页尚未接入。',
+      'gemini.quotaKeyMissing': '未找到只读服务账号凭据 GOOGLE_CLOUD_QUOTA_KEY，未加载免费层限额。',
+      'gemini.quotaKeyInvalid': 'GOOGLE_CLOUD_QUOTA_KEY 不是有效的服务账号 JSON 密钥。',
+      'gemini.quotaPermission': '读取 Cloud Quotas 被拒绝（HTTP {status}）：{message}',
+      'gemini.quotaAuthFailed': '服务账号换取 Google 访问令牌失败：{message}',
+      'gemini.quotaTimeout': '读取 Cloud Quotas 超时。',
+      'gemini.quotaUnreachable': '连接 Cloud Quotas 失败：{message}',
+      'gemini.quotaHttp': 'Cloud Quotas 返回 HTTP {status}。',
+      'gemini.quotaEmpty': 'Cloud Quotas 没有返回可用的免费层配额。',
+      'gemini.quotaGeneric': '读取 Cloud Quotas 失败：{message}',
     }
 
     const en = {
@@ -233,6 +307,7 @@ window.__ModuleLoader__.load({
       'provider.minimax': 'MiniMax',
       'provider.qianfan': 'Qianfan',
       'provider.copilot': 'Copilot',
+      'provider.gemini': 'Gemini',
       'provider.switchAria': 'Switch quota source',
       'panel.title': 'Subscription quota',
       'panel.subtitle.minimax': 'MiniMax M Plan · 5-hour and weekly windows',
@@ -402,6 +477,77 @@ window.__ModuleLoader__.load({
       'oauth.alreadyRunning': 'Another sign-in is already in progress; finish or cancel it first.',
       'oauth.unavailable': 'This OAuth sign-in flow is unavailable in the current DSH.',
       'oauth.hostUnreachable': 'Could not reach the plugin Host. Refresh the page and try again.',
+      'gemini.title': 'Gemini status',
+      'gemini.description': 'Google Gemini Developer API: reuses GOOGLE_API_KEY from the credential store (shared with the Gemini model provider), verifies the key, lists available text-generation models, and reads the project free-tier limits from Google Cloud Quotas (limits only, no usage). Ticked Gemini models are the only Google models listed in the DSH model picker below the message box.',
+      'gemini.keyLabel': 'API key (GOOGLE_API_KEY)',
+      'gemini.verified': 'Verified',
+      'gemini.unverified': 'Not verified',
+      'gemini.checking': 'Checking…',
+      'gemini.modelCount': 'Available text models: {count} (API returned {total} in total)',
+      'gemini.modelLabel': 'Gemini models shown in the message box',
+      'gemini.modelHint': 'Only ticked Gemini models will appear in the DSH model picker below the message box after you save. This does not switch the current session or default model.',
+      'gemini.checkedCount': 'Ticked {count} / {total}',
+      'gemini.selectAll': 'Select all',
+      'gemini.resetChecked': 'Reset',
+      'gemini.save': 'Save and apply',
+      'gemini.saving': 'Applying…',
+      'gemini.saved': 'Applied: the message box lists {count} Gemini models',
+      'gemini.visibleCount': 'Saved: the message box lists {count} Gemini models',
+      'gemini.noneSelected': 'Tick at least one model.',
+      'gemini.noModels': 'The DSH Google provider currently has no available models.',
+      'gemini.visibilityUnavailable': 'The DSH model catalog or configuration editor is unavailable; model visibility is disabled.',
+      'gemini.invalidModels': 'A selected model is not in the current DSH Gemini catalog. Refresh and try again.',
+      'gemini.updateFailed': 'Could not update the DSH model catalog: {message}',
+      'gemini.verifyFailed': 'The configuration was submitted, but the model catalog did not refresh to the expected result: {message}',
+      'gemini.refresh': 'Refresh status',
+      'gemini.refreshing': 'Refreshing…',
+      'modelVisibility.label': '{provider} models shown in the message box',
+      'modelVisibility.hint': 'Only ticked {provider} models will appear in the DSH model picker below the message box after you save. This does not switch the current session or default model.',
+      'modelVisibility.save': 'Save and apply',
+      'modelVisibility.saving': 'Applying…',
+      'modelVisibility.refresh': 'Refresh list',
+      'modelVisibility.refreshing': 'Refreshing…',
+      'modelVisibility.saved': 'Applied: the message box lists {count} {provider} models',
+      'modelVisibility.visibleCount': 'Saved: the message box lists {count} {provider} models',
+      'modelVisibility.noModels': 'The DSH {provider} provider currently has no available models.',
+      'modelVisibility.unavailable': 'The DSH {provider} model catalog or configuration editor is temporarily unavailable; model visibility filtering is disabled.',
+      'modelVisibility.invalidModels': 'A selected model is not in the current DSH {provider} catalog. Refresh and try again.',
+      'modelVisibility.updateFailed': 'Could not update the DSH {provider} model catalog: {message}',
+      'modelVisibility.verifyFailed': 'The configuration was submitted, but the DSH {provider} model catalog did not refresh to the expected result: {message}',
+      'modelVisibility.saveFailed': 'Could not save the {provider} model visibility setting: {message}',
+      'gemini.keyMissing': 'GOOGLE_API_KEY was not found. Configure Gemini in DSH model settings or add the key to the credential store first.',
+      'gemini.invalidKey': 'The Gemini API key is invalid or unauthorized.',
+      'gemini.upstreamHttp': 'The Gemini API returned HTTP {status}.',
+      'gemini.unreachable': 'Could not reach the Gemini models API: {message}',
+      'gemini.empty': 'The Gemini API returned no usable text-generation models.',
+      'gemini.invalidModel': 'The model is not in the available list for this key.',
+      'gemini.keyRequired': 'No Gemini API key is configured yet.',
+      'gemini.saveFailed': 'Could not save the model choice: {message}',
+      'gemini.quotaTitle': 'Free-tier limits (Cloud Quotas)',
+      'gemini.quotaLoading': 'Loading free-tier limits from Cloud Quotas…',
+      'gemini.quotaSource': 'Project {project} · free-tier limits from Google Cloud Quotas; ceilings only, no usage or remaining amount.',
+      'gemini.quotaMatched': 'Matched Cloud Quotas model: {model}',
+      'gemini.quotaAlias': '{model} is an alias or is not listed separately in Cloud Quotas. Free-tier limits matched to models available for this key are listed below:',
+      'gemini.quotaNoMatch': 'Cloud Quotas returned no free-tier values for models available to this key (often empty for Pro, experimental or preview models).',
+      'gemini.quotaRpm': 'RPM',
+      'gemini.quotaTpm': 'TPM',
+      'gemini.quotaRpd': 'RPD',
+      'gemini.quotaTpd': 'Daily tokens',
+      'gemini.quotaUnlimited': 'Unlimited',
+      'gemini.quotaRpmUnit': 'requests/min',
+      'gemini.quotaRpdUnit': 'requests/day',
+      'gemini.quotaTpmUnit': 'tokens/min',
+      'gemini.quotaTpdUnit': 'tokens/day',
+      'gemini.quotaNote': 'Note: values are free-tier ceilings from Google Cloud Quotas; "Unlimited" means a quota value of -1. Some models or aliases have no value. Usage and remaining amounts come from Cloud Monitoring after billing is enabled on the project, and are not wired into this page yet.',
+      'gemini.quotaKeyMissing': 'GOOGLE_CLOUD_QUOTA_KEY was not found; free-tier limits were not loaded.',
+      'gemini.quotaKeyInvalid': 'GOOGLE_CLOUD_QUOTA_KEY is not a valid service-account JSON key.',
+      'gemini.quotaPermission': 'Cloud Quotas refused the read (HTTP {status}): {message}',
+      'gemini.quotaAuthFailed': 'The service account could not obtain a Google access token: {message}',
+      'gemini.quotaTimeout': 'The Cloud Quotas read timed out.',
+      'gemini.quotaUnreachable': 'Could not reach Cloud Quotas: {message}',
+      'gemini.quotaHttp': 'Cloud Quotas returned HTTP {status}.',
+      'gemini.quotaEmpty': 'Cloud Quotas returned no usable free-tier limits.',
+      'gemini.quotaGeneric': 'Could not read Cloud Quotas: {message}',
     }
 
     function clampPercent(value) {
@@ -873,6 +1019,102 @@ window.__ModuleLoader__.load({
       return t('error.generic', { message: (result && (result.message || result.code)) || 'unknown' })
     }
 
+    function geminiStatusErrorText(result, t) {
+      const code = result && result.code
+      if (code === 'MISSING_CREDENTIAL' || code === 'GEMINI_KEY_REQUIRED') return t('gemini.keyMissing')
+      if (code === 'INVALID_KEY') return t('gemini.invalidKey')
+      if (code === 'TIMEOUT') return t('error.timeout')
+      if (code === 'UPSTREAM_UNREACHABLE' || code === 'NETWORK') {
+        return t('gemini.unreachable', { message: (result && result.message) || t('error.network') })
+      }
+      if (typeof code === 'string' && code.startsWith('UPSTREAM_HTTP_')) {
+        return t('gemini.upstreamHttp', { status: (result && result.status) || code.slice('UPSTREAM_HTTP_'.length) })
+      }
+      if (code === 'INVALID_MODEL' || code === 'MODEL_NOT_AVAILABLE') return t('gemini.invalidModel')
+      if (code === 'EMPTY_RESPONSE') return t('gemini.empty')
+      return t('error.generic', { message: (result && (result.message || result.code)) || 'unknown' })
+    }
+
+    function geminiVisibilityErrorText(result, t) {
+      const code = result && result.code
+      if (code === 'INVALID_MODELS') return t('gemini.invalidModels')
+      if (code === 'VISIBILITY_UNAVAILABLE' || code === 'CATALOG_UNAVAILABLE') return t('gemini.visibilityUnavailable')
+      if (code === 'VISIBILITY_UPDATE_FAILED' || code === 'STATE_WRITE_FAILED') {
+        return t('gemini.updateFailed', { message: (result && result.message) || code })
+      }
+      if (code === 'VISIBILITY_VERIFY_FAILED') {
+        return t('gemini.verifyFailed', { message: (result && result.message) || code })
+      }
+      return geminiStatusErrorText(result, t)
+    }
+
+    function modelVisibilityErrorText(result, t, provider) {
+      const code = result && result.code
+      if (code === 'INVALID_MODELS') return t('modelVisibility.invalidModels', { provider })
+      if (code === 'VISIBILITY_UNAVAILABLE' || code === 'CATALOG_UNAVAILABLE' || code === 'UNKNOWN_PROVIDER') {
+        return t('modelVisibility.unavailable', { provider })
+      }
+      if (code === 'VISIBILITY_UPDATE_FAILED' || code === 'STATE_WRITE_FAILED') {
+        return t('modelVisibility.updateFailed', { provider, message: (result && result.message) || code })
+      }
+      if (code === 'VISIBILITY_VERIFY_FAILED') {
+        return t('modelVisibility.verifyFailed', { provider, message: (result && result.message) || code })
+      }
+      return t('modelVisibility.saveFailed', { provider, message: (result && (result.message || result.code)) || 'unknown' })
+    }
+
+    function geminiQuotaModelMatch(modelId, quotaModel) {
+      if (typeof modelId !== 'string' || typeof quotaModel !== 'string' || !modelId || !quotaModel) return false
+      if (modelId === quotaModel) return true
+      const base = modelId
+        .replace(/-preview(?:-[a-z0-9]+)*$/i, '')
+        .replace(/-it$/i, '')
+      return base === quotaModel
+    }
+
+    function geminiQuotaValueText(value, t) {
+      if (value === null || value === undefined || value === '') return null
+      const n = Number(value)
+      if (!Number.isFinite(n)) return null
+      if (n === -1) return t('gemini.quotaUnlimited')
+      return formatAmount(n)
+    }
+
+    function geminiQuotaMetricItems(row, t) {
+      if (!row) return []
+      return [
+        { key: 'rpm', label: t('gemini.quotaRpm'), unit: t('gemini.quotaRpmUnit'), value: geminiQuotaValueText(row.rpm, t) },
+        { key: 'tpm', label: t('gemini.quotaTpm'), unit: t('gemini.quotaTpmUnit'), value: geminiQuotaValueText(row.tpm, t) },
+        { key: 'rpd', label: t('gemini.quotaRpd'), unit: t('gemini.quotaRpdUnit'), value: geminiQuotaValueText(row.rpd, t) },
+        { key: 'tpd', label: t('gemini.quotaTpd'), unit: t('gemini.quotaTpdUnit'), value: geminiQuotaValueText(row.tpd, t) },
+      ].filter((item) => item.value !== null)
+    }
+
+    function geminiQuotaSummaryText(row, t) {
+      return geminiQuotaMetricItems(row, t).map((item) => (
+        item.value === t('gemini.quotaUnlimited')
+          ? `${item.label} ${item.value}`
+          : `${item.label} ${item.value} ${item.unit}`
+      )).join(' · ')
+    }
+
+    function geminiQuotaErrorText(quota, t) {
+      const code = quota && quota.code
+      if (code === 'QUOTA_KEY_MISSING') return t('gemini.quotaKeyMissing')
+      if (code === 'QUOTA_KEY_INVALID') return t('gemini.quotaKeyInvalid')
+      if (code === 'QUOTA_PERMISSION_DENIED') {
+        return t('gemini.quotaPermission', { status: (quota && quota.status) || 403, message: (quota && quota.message) || '' })
+      }
+      if (code === 'QUOTA_AUTH_FAILED') return t('gemini.quotaAuthFailed', { message: (quota && quota.message) || '' })
+      if (code === 'QUOTA_TIMEOUT') return t('gemini.quotaTimeout')
+      if (code === 'QUOTA_UNREACHABLE') return t('gemini.quotaUnreachable', { message: (quota && quota.message) || t('error.network') })
+      if (typeof code === 'string' && code.startsWith('QUOTA_HTTP_')) {
+        return t('gemini.quotaHttp', { status: (quota && quota.status) || code.slice('QUOTA_HTTP_'.length) })
+      }
+      if (code === 'QUOTA_EMPTY' || code === 'QUOTA_BAD_RESPONSE') return t('gemini.quotaEmpty')
+      return t('gemini.quotaGeneric', { message: (quota && (quota.message || quota.code)) || 'unknown' })
+    }
+
     function qianfanQuotaNoticeFromBody(body, t) {
       const code = body && body.code
       if (code === 'QIANFAN_COOKIE_REQUIRED') return { tone: 'info', text: t('login.status.missing') }
@@ -1136,6 +1378,27 @@ window.__ModuleLoader__.load({
       const [cookie, setCookie] = useState('')
       const [manualBusy, setManualBusy] = useState(false)
       const [manualNotice, setManualNotice] = useState(null)
+      const [gemini, setGemini] = useState({
+        loading: true, configured: false, masked: null, verified: false, models: [],
+        modelCount: 0, totalModelCount: 0, selectedModel: '', code: null, message: null, status: null, fetchedAt: 0,
+        quotaLimits: null, visibilitySupported: false, visibilityExplicit: false,
+        availableModels: [], visibleModels: [], visibilityError: null,
+      })
+      const [geminiChecked, setGeminiChecked] = useState([])
+      const [geminiNotice, setGeminiNotice] = useState(null)
+      const [geminiBusy, setGeminiBusy] = useState(false)
+      const [geminiRefreshing, setGeminiRefreshing] = useState(false)
+      const [extraVisibility, setExtraVisibility] = useState(() => ({
+        minimax: { loading: true, refreshing: false, busy: false, availableModels: [], visibleModels: [], visibilitySupported: false, checked: [], notice: null, error: null },
+        qianfan: { loading: true, refreshing: false, busy: false, availableModels: [], visibleModels: [], visibilitySupported: false, checked: [], notice: null, error: null },
+      }))
+
+      const updateExtraVisibility = (provider, patch) => {
+        setExtraVisibility((prev) => {
+          const current = prev[provider]
+          return { ...prev, [provider]: { ...current, ...(typeof patch === 'function' ? patch(current) : patch) } }
+        })
+      }
 
       const refreshCredentials = async () => {
         try {
@@ -1185,11 +1448,132 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const refreshGemini = async (force) => {
+        setGeminiRefreshing(true)
+        setGemini((prev) => ({ ...prev, loading: true, code: null, message: null, status: null }))
+        try {
+          const response = await fetch(requestUrl(GEMINI_STATUS_PATH + (force === true ? '?refresh=1' : '')), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            const visible = Array.isArray(body.visibleModels)
+              ? body.visibleModels.filter((id) => typeof id === 'string')
+              : []
+            setGemini({
+              loading: false,
+              availableModels: Array.isArray(body.availableModels) ? body.availableModels : [],
+              visibleModels: visible,
+              ...body,
+            })
+            setGeminiChecked(visible)
+          } else {
+            setGemini((prev) => ({
+              ...prev,
+              loading: false,
+              verified: false,
+              code: (body && body.code) || `HTTP_${response.status}`,
+              message: (body && body.message) || '',
+              status: (body && body.status) || response.status,
+            }))
+          }
+        } catch (error) {
+          setGemini((prev) => ({
+            ...prev,
+            loading: false,
+            verified: false,
+            code: 'NETWORK',
+            message: error && error.message ? error.message : String(error),
+          }))
+        } finally {
+          setGeminiRefreshing(false)
+        }
+      }
+
+      const refreshExtraVisibility = async (provider, force = false) => {
+        const label = provider === 'minimax' ? t('provider.minimax') : t('provider.qianfan')
+        updateExtraVisibility(provider, { refreshing: true, notice: null })
+        try {
+          const response = await fetch(requestUrl(`/plugins/minimax-quota/model-visibility/${provider}${force === true ? '?refresh=1' : ''}`), {
+            credentials: 'same-origin', headers: { accept: 'application/json' },
+          })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            const visible = Array.isArray(body.visibleModels)
+              ? body.visibleModels.filter((id) => typeof id === 'string')
+              : []
+            const available = Array.isArray(body.availableModels)
+              ? body.availableModels.filter((item) => item && typeof item.id === 'string')
+              : []
+            updateExtraVisibility(provider, {
+              loading: false, refreshing: false,
+              availableModels: available,
+              visibleModels: visible,
+              visibilitySupported: Boolean(body.visibilitySupported),
+              checked: visible,
+              error: body.visibilityError ? t('modelVisibility.unavailable', { provider: label }) : null,
+              notice: body.visibilityRefreshError ? { tone: 'error', text: t('modelVisibility.saveFailed', { provider: label, message: body.visibilityRefreshError }) } : null,
+            })
+            return
+          }
+          const text = modelVisibilityErrorText(body || { code: `HTTP_${response.status}` }, t, label)
+          updateExtraVisibility(provider, (prev) => prev.availableModels.length > 0
+            ? { loading: false, refreshing: false, error: null, notice: { tone: 'error', text } }
+            : { loading: false, refreshing: false, visibilitySupported: false, availableModels: [], visibleModels: [], checked: [], error: text, notice: null })
+        } catch (error) {
+          const text = t('modelVisibility.saveFailed', { provider: label, message: error && error.message ? error.message : String(error) })
+          updateExtraVisibility(provider, (prev) => prev.availableModels.length > 0
+            ? { loading: false, refreshing: false, error: null, notice: { tone: 'error', text } }
+            : { loading: false, refreshing: false, visibilitySupported: false, availableModels: [], visibleModels: [], checked: [], error: text, notice: null })
+        }
+      }
+
+      const saveModelVisibility = async (provider) => {
+        const current = extraVisibility[provider]
+        if (!current || current.busy || current.refreshing || current.checked.length === 0) return
+        const label = provider === 'minimax' ? t('provider.minimax') : t('provider.qianfan')
+        const selected = current.checked.slice()
+        const previousVisible = Array.isArray(current.visibleModels) ? current.visibleModels.slice() : []
+        updateExtraVisibility(provider, { busy: true, notice: null })
+        try {
+          const response = await fetch(requestUrl(`/plugins/minimax-quota/model-visibility/${provider}`), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ models: selected }),
+          })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            const visible = Array.isArray(body.visibleModels) ? body.visibleModels.filter((id) => typeof id === 'string') : selected
+            updateExtraVisibility(provider, (prev) => ({
+              busy: false, refreshing: false, loading: false,
+              visibilitySupported: true,
+              availableModels: Array.isArray(body.availableModels) ? body.availableModels : prev.availableModels,
+              visibleModels: visible,
+              checked: visible,
+              error: null,
+              notice: { tone: 'ok', text: t('modelVisibility.saved', { count: visible.length, provider: label }) },
+            }))
+            return
+          }
+          updateExtraVisibility(provider, {
+            busy: false, checked: previousVisible,
+            notice: { tone: 'error', text: modelVisibilityErrorText(body || { code: `HTTP_${response.status}` }, t, label) },
+          })
+        } catch (error) {
+          updateExtraVisibility(provider, {
+            busy: false, checked: previousVisible,
+            notice: { tone: 'error', text: t('modelVisibility.saveFailed', { provider: label, message: error && error.message ? error.message : String(error) }) },
+          })
+        }
+      }
+
       useEffect(() => {
         let cancelled = false
         refreshCredentials()
         refreshMiniQuota()
         refreshQianfanQuota()
+        refreshGemini()
+        refreshExtraVisibility('minimax')
+        refreshExtraVisibility('qianfan')
         ;(async () => {
           try {
             const response = await fetch(requestUrl('/plugins/minimax-quota/qianfan-login/status'), { credentials: 'same-origin', headers: { accept: 'application/json' } })
@@ -1273,6 +1657,51 @@ window.__ModuleLoader__.load({
           }))
         } finally {
           setBusy(null)
+        }
+      }
+
+      async function saveGeminiVisibleModels() {
+        const models = geminiChecked.slice()
+        if (models.length === 0) {
+          setGeminiNotice({ tone: 'error', text: t('gemini.noneSelected') })
+          return
+        }
+        setGeminiBusy(true)
+        setGeminiNotice(null)
+        try {
+          const response = await fetch(requestUrl(GEMINI_VISIBLE_MODELS_PATH), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ models }),
+          })
+          const body = await response.json().catch(() => null)
+          if (!response.ok || !body || body.ok !== true) {
+            setGeminiNotice({
+              tone: 'error',
+              text: geminiVisibilityErrorText(body || { code: `HTTP_${response.status}`, status: response.status }, t),
+            })
+            return
+          }
+          const visible = Array.isArray(body.visibleModels)
+            ? body.visibleModels.filter((id) => typeof id === 'string')
+            : models
+          setGemini((prev) => ({
+            ...prev,
+            visibleModels: visible,
+            availableModels: Array.isArray(body.availableModels) ? body.availableModels : prev.availableModels,
+            visibilitySupported: true,
+            visibilityExplicit: true,
+          }))
+          setGeminiChecked(visible)
+          setGeminiNotice({ tone: 'ok', text: t('gemini.saved', { count: visible.length }) })
+        } catch (error) {
+          setGeminiNotice({
+            tone: 'error',
+            text: t('gemini.saveFailed', { message: error && error.message ? error.message : String(error) }),
+          })
+        } finally {
+          setGeminiBusy(false)
         }
       }
 
@@ -1488,6 +1917,107 @@ window.__ModuleLoader__.load({
         }, t(`provider.${provider}`))
       }))
 
+      const modelVisibilitySection = (provider, label) => {
+        const vis = extraVisibility[provider]
+        const available = Array.isArray(vis.availableModels) ? vis.availableModels : []
+        const visible = Array.isArray(vis.visibleModels) ? vis.visibleModels : []
+        const checked = Array.isArray(vis.checked) ? vis.checked : []
+        const availableIds = available.map((item) => item.id)
+        const checkedSet = new Set(checked)
+        const allSelected = available.length > 0 && availableIds.every((id) => checkedSet.has(id))
+        const unchanged = checked.length === visible.length && checked.every((id, index) => id === visible[index])
+        const busy = vis.busy === true || vis.refreshing === true
+        const optionsDisabled = busy || vis.loading === true || vis.visibilitySupported !== true || available.length === 0
+        const saveDisabled = optionsDisabled || checked.length === 0 || unchanged
+        const selectAllDisabled = optionsDisabled || allSelected
+        const resetDisabled = optionsDisabled || unchanged
+        const refreshDisabled = busy
+        const buttonStyle = (disabled) => ({ ...secondaryBtn, opacity: disabled ? 0.55 : 1, cursor: disabled ? 'default' : 'pointer' })
+        const toggleChecked = (id, on) => updateExtraVisibility(provider, (current) => {
+          const next = new Set(current.checked)
+          if (on) next.add(id)
+          else next.delete(id)
+          return { checked: current.availableModels.map((item) => item.id).filter((value) => next.has(value)), notice: null }
+        })
+        const selectAll = () => updateExtraVisibility(provider, { checked: availableIds.slice(), notice: null })
+        const resetChecked = () => updateExtraVisibility(provider, { checked: visible.slice(), notice: null })
+        const refreshButton = (key) => h('button', {
+          key, type: 'button', disabled: refreshDisabled, onClick: () => refreshExtraVisibility(provider, true), style: buttonStyle(refreshDisabled),
+        }, vis.refreshing ? t('modelVisibility.refreshing') : t('modelVisibility.refresh'))
+        const nodes = [
+          h('div', { key: 'model-heading', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-secondary)' } }, [
+            h('span', { key: 'label' }, t('modelVisibility.label', { provider: label })),
+            vis.visibilitySupported && available.length > 0
+              ? h('span', { key: 'checked-count', style: { fontSize: '11px', fontWeight: 400 } }, t('gemini.checkedCount', { count: checked.length, total: available.length }))
+              : null,
+          ]),
+        ]
+        if (vis.loading) {
+          nodes.push(h('div', { key: 'loading', style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('pill.loading')))
+        } else if (!vis.visibilitySupported) {
+          nodes.push(h('div', { key: 'unavailable', role: 'status', style: noticeStyle('warn') }, vis.error || t('modelVisibility.unavailable', { provider: label })))
+          nodes.push(h('div', { key: 'refresh-row', style: { display: 'flex', gap: '8px', marginTop: '8px' } }, [refreshButton('refresh')]))
+        } else if (available.length === 0) {
+          nodes.push(h('div', { key: 'no-models', style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('modelVisibility.noModels', { provider: label })))
+          nodes.push(h('div', { key: 'refresh-row', style: { display: 'flex', gap: '8px', marginTop: '8px' } }, [refreshButton('refresh')]))
+        } else {
+          nodes.push(h('div', {
+            key: 'model-options',
+            role: 'group',
+            'aria-label': t('modelVisibility.label', { provider: label }),
+            style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px', maxHeight: '360px', overflowY: 'auto', paddingRight: '4px' },
+          }, available.map((item) => {
+            const isChecked = checkedSet.has(item.id)
+            return h('label', {
+              key: item.id,
+              style: {
+                display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '8px 10px', boxSizing: 'border-box',
+                border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '8px',
+                background: isChecked ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+                cursor: optionsDisabled ? 'default' : 'pointer', opacity: optionsDisabled ? 0.6 : 1,
+              },
+            }, [
+              h('input', {
+                key: 'checkbox', type: 'checkbox', checked: isChecked, disabled: optionsDisabled,
+                'aria-label': item.name || item.id,
+                onChange: (event) => toggleChecked(item.id, event.target.checked),
+                style: { flex: '0 0 auto', margin: '3px 0 0', cursor: optionsDisabled ? 'default' : 'pointer' },
+              }),
+              h('span', { key: 'text', style: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 } }, [
+                h('span', { key: 'name', style: { fontSize: '12px', lineHeight: '1.5', color: 'var(--dsw-alias-label-primary)' } }, item.name || item.id),
+                h('span', {
+                  key: 'id',
+                  style: {
+                    fontSize: '11px', lineHeight: '1.5', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+                    color: 'var(--dsw-alias-label-secondary)', wordBreak: 'break-all',
+                  },
+                }, item.id),
+              ]),
+            ])
+          })))
+          nodes.push(h('div', { key: 'model-hint', style: { marginTop: '6px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('modelVisibility.hint', { provider: label })))
+          nodes.push(h('div', { key: 'model-actions', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
+            h('button', {
+              key: 'save', type: 'button', disabled: saveDisabled, onClick: () => saveModelVisibility(provider),
+              style: { ...primaryBtn, opacity: saveDisabled ? 0.55 : 1, cursor: saveDisabled ? 'default' : 'pointer' },
+            }, vis.busy ? t('modelVisibility.saving') : t('modelVisibility.save')),
+            h('button', {
+              key: 'select-all', type: 'button', disabled: selectAllDisabled, onClick: selectAll, style: buttonStyle(selectAllDisabled),
+            }, t('gemini.selectAll')),
+            h('button', {
+              key: 'reset', type: 'button', disabled: resetDisabled, onClick: resetChecked, style: buttonStyle(resetDisabled),
+            }, t('gemini.resetChecked')),
+            refreshButton('refresh'),
+          ]))
+          nodes.push(h('div', { key: 'saved', style: { marginTop: '8px', fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } },
+            t('modelVisibility.visibleCount', { count: visible.length, provider: label })))
+          if (vis.notice) {
+            nodes.push(h('div', { key: 'notice', role: 'status', style: noticeStyle(vis.notice.tone) }, vis.notice.text))
+          }
+        }
+        return h('div', { key: `model-visibility-${provider}`, style: { marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--dsw-alias-border-l1)' } }, nodes)
+      }
+
       const minimaxCard = h('div', { style: cardStyle }, [
         h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600 } }, 'MiniMax'),
         h('div', { key: 'desc', style: { marginTop: '4px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, t('setup.minimax.description')),
@@ -1510,6 +2040,7 @@ window.__ModuleLoader__.load({
           h('a', { key: 'get', href: 'https://platform.minimax.cn/console/plan', target: '_blank', rel: 'noopener noreferrer', style: linkStyle }, t('setup.minimax.getKey')),
         ]),
         notice.minimax ? h('div', { key: 'notice', role: 'status', style: noticeStyle(notice.minimax.tone) }, notice.minimax.text) : null,
+        modelVisibilitySection('minimax', t('provider.minimax')),
         h('div', { key: 'quota-title', style: sectionTitleStyle }, t('setup.quotaTitle.minimax')),
         miniQuota
           ? h('div', { key: 'quota' }, [
@@ -1553,6 +2084,7 @@ window.__ModuleLoader__.load({
           h('a', { key: 'get', href: 'https://console.bce.baidu.com/qianfan/resource/token-plan', target: '_blank', rel: 'noopener noreferrer', style: linkStyle }, t('setup.qianfan.getKey')),
         ]),
         notice.qianfan ? h('div', { key: 'notice', role: 'status', style: noticeStyle(notice.qianfan.tone) }, notice.qianfan.text) : null,
+        modelVisibilitySection('qianfan', t('provider.qianfan')),
         h('div', { key: 'cookie-title', style: sectionTitleStyle }, t('setup.qianfan.cookieSection')),
         h('div', { key: 'cookie-status', style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } },
           cred.qianfanCookie && cred.qianfanCookie.configured ? t('setup.qianfan.cookieConfigured') : t('setup.qianfan.cookieNotConfigured')),
@@ -1629,6 +2161,210 @@ window.__ModuleLoader__.load({
         h('div', { key: 'hint', style: { marginTop: '12px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('login.hint')),
       ])
 
+      const geminiModels = Array.isArray(gemini.models) ? gemini.models : []
+      const geminiAvailable = Array.isArray(gemini.availableModels)
+        ? gemini.availableModels.filter((item) => item && typeof item.id === 'string')
+        : []
+      const geminiAvailableIds = geminiAvailable.map((item) => item.id)
+      const geminiSavedVisible = Array.isArray(gemini.visibleModels)
+        ? gemini.visibleModels.filter((id) => typeof id === 'string')
+        : []
+      const geminiSavedSet = new Set(geminiSavedVisible)
+      const geminiCheckedSet = new Set(geminiChecked)
+      const geminiDirty = geminiChecked.length !== geminiSavedVisible.length
+        || geminiChecked.some((id) => !geminiSavedSet.has(id))
+      const geminiVisibilityDisabled = gemini.loading || geminiBusy || geminiRefreshing
+        || !gemini.visibilitySupported || geminiAvailable.length === 0
+      const geminiAllChecked = geminiAvailable.length > 0 && geminiAvailableIds.every((id) => geminiCheckedSet.has(id))
+      const geminiSaveDisabled = geminiVisibilityDisabled || !geminiDirty || geminiChecked.length === 0
+      const geminiSelectAllDisabled = geminiVisibilityDisabled || geminiAllChecked
+      const geminiResetDisabled = geminiVisibilityDisabled || !geminiDirty
+      const toggleGeminiChecked = (id, checked) => {
+        setGeminiNotice(null)
+        setGeminiChecked((prev) => {
+          const next = new Set(checked ? [...prev, id] : prev.filter((item) => item !== id))
+          return geminiAvailableIds.filter((candidate) => next.has(candidate))
+        })
+      }
+      const selectAllGemini = () => {
+        setGeminiNotice(null)
+        setGeminiChecked(geminiAvailableIds.slice())
+      }
+      const resetGeminiChecked = () => {
+        setGeminiNotice(null)
+        setGeminiChecked(geminiSavedVisible.slice())
+      }
+      const geminiQuota = gemini.quotaLimits && typeof gemini.quotaLimits === 'object' ? gemini.quotaLimits : null
+      const geminiQuotaNodes = [
+        h('div', { key: 'quota-title', style: sectionTitleStyle }, t('gemini.quotaTitle')),
+      ]
+      if (!geminiQuota) {
+        if (gemini.loading || geminiRefreshing) {
+          geminiQuotaNodes.push(h('div', {
+            key: 'quota-loading', role: 'status',
+            style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' },
+          }, t('gemini.quotaLoading')))
+        }
+      } else if (geminiQuota.ok !== true) {
+        geminiQuotaNodes.push(h('div', { key: 'quota-error', role: 'status', style: noticeStyle('error') }, geminiQuotaErrorText(geminiQuota, t)))
+      } else {
+        const freeTierRows = Array.isArray(geminiQuota.freeTier)
+          ? geminiQuota.freeTier.filter((row) => row && typeof row.model === 'string')
+          : []
+        const quotaModel = gemini.selectedModel || ''
+        const matchedQuota = freeTierRows.find((row) => geminiQuotaModelMatch(quotaModel, row.model)) || null
+        geminiQuotaNodes.push(h('div', {
+          key: 'quota-source',
+          style: { marginTop: '8px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' },
+        }, t('gemini.quotaSource', { project: geminiQuota.projectId || '—' })))
+        if (matchedQuota) {
+          if (matchedQuota.model !== quotaModel) {
+            geminiQuotaNodes.push(h('div', {
+              key: 'quota-matched',
+              style: { marginTop: '6px', fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' },
+            }, t('gemini.quotaMatched', { model: matchedQuota.model })))
+          }
+          geminiQuotaNodes.push(h('div', {
+            key: 'quota-metrics',
+            style: { display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' },
+          }, geminiQuotaMetricItems(matchedQuota, t).map((item) => h('div', {
+            key: item.key,
+            style: {
+              minWidth: '124px', padding: '8px 10px', boxSizing: 'border-box', borderRadius: '10px',
+              border: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-bg-layer-2)',
+            },
+          }, [
+            h('div', { key: 'label', style: { fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } }, `${item.label} · ${item.unit}`),
+            h('div', { key: 'value', style: { marginTop: '2px', fontSize: '15px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, item.value),
+          ]))))
+        } else {
+          if (quotaModel) {
+            geminiQuotaNodes.push(h('div', {
+              key: 'quota-alias',
+              style: { marginTop: '6px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' },
+            }, t('gemini.quotaAlias', { model: quotaModel })))
+          }
+          const matchedAvailable = freeTierRows
+            .filter((row) => geminiModels.some((item) => geminiQuotaModelMatch(item.id, row.model)))
+            .slice()
+            .sort((a, b) => a.model.localeCompare(b.model))
+          if (matchedAvailable.length === 0) {
+            geminiQuotaNodes.push(h('div', {
+              key: 'quota-nomatch',
+              style: { marginTop: '8px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' },
+            }, t('gemini.quotaNoMatch')))
+          } else {
+            geminiQuotaNodes.push(h('div', {
+              key: 'quota-list',
+              style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' },
+            }, matchedAvailable.map((row) => h('div', {
+              key: row.model,
+              style: {
+                display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '2px 12px',
+                padding: '6px 8px', borderRadius: '8px', background: 'var(--dsw-alias-bg-layer-2)',
+                fontSize: '11px', lineHeight: '1.7',
+              },
+            }, [
+              h('span', { key: 'model', style: { fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', color: 'var(--dsw-alias-label-primary)' } }, row.model),
+              h('span', { key: 'limits', style: { color: 'var(--dsw-alias-label-secondary)' } }, geminiQuotaSummaryText(row, t)),
+            ]))))
+          }
+        }
+      }
+      const geminiCard = h('div', { style: cardStyle }, [
+        h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600 } }, t('gemini.title')),
+        h('div', { key: 'desc', style: { marginTop: '4px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, t('gemini.description')),
+        h('div', { key: 'key-label', style: sectionTitleStyle }, t('gemini.keyLabel')),
+        h('div', { key: 'key-status', style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, credentialStatusText(gemini.loading ? null : gemini)),
+        gemini.loading
+          ? h('div', { key: 'verify', role: 'status', style: noticeStyle('info') }, t('gemini.checking'))
+          : gemini.verified
+            ? h('div', { key: 'verify', role: 'status', style: noticeStyle('ok') }, t('gemini.verified'))
+            : h('div', { key: 'verify', role: 'status', style: noticeStyle('error') }, geminiStatusErrorText(gemini, t)),
+        !gemini.loading && gemini.verified && geminiModels.length > 0
+          ? h('div', { key: 'count', style: { marginTop: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } },
+              t('gemini.modelCount', { count: gemini.modelCount || geminiModels.length, total: gemini.totalModelCount || geminiModels.length }))
+          : null,
+        h('div', { key: 'refresh-row', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
+          h('button', {
+            key: 'refresh', type: 'button', disabled: geminiRefreshing, onClick: () => refreshGemini(true),
+            style: { ...secondaryBtn, opacity: geminiRefreshing ? 0.6 : 1, cursor: geminiRefreshing ? 'default' : 'pointer' },
+          }, geminiRefreshing ? t('gemini.refreshing') : t('gemini.refresh')),
+        ]),
+        h('div', { key: 'model-section', style: { ...sectionTitleStyle, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } }, [
+          h('span', { key: 'label' }, t('gemini.modelLabel')),
+          geminiAvailable.length > 0
+            ? h('span', { key: 'checked-count', style: { fontSize: '11px', fontWeight: 400, color: 'var(--dsw-alias-label-secondary)' } },
+                t('gemini.checkedCount', { count: geminiChecked.length, total: geminiAvailable.length }))
+            : null,
+        ]),
+        !gemini.loading && !gemini.visibilitySupported
+          ? h('div', { key: 'visibility-unavailable', role: 'status', style: noticeStyle('warn') },
+              t('gemini.visibilityUnavailable') + (gemini.visibilityError ? ` (${gemini.visibilityError})` : ''))
+          : null,
+        !gemini.loading && gemini.visibilitySupported && geminiAvailable.length === 0
+          ? h('div', { key: 'no-models', style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('gemini.noModels'))
+          : null,
+        geminiAvailable.length > 0
+          ? h('div', {
+              key: 'model-options',
+              role: 'group',
+              'aria-label': t('gemini.modelLabel'),
+              style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px', maxHeight: '360px', overflowY: 'auto', paddingRight: '4px' },
+            }, geminiAvailable.map((item) => {
+              const checked = geminiCheckedSet.has(item.id)
+              return h('label', {
+                key: item.id,
+                style: {
+                  display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '8px 10px', boxSizing: 'border-box',
+                  border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '8px',
+                  background: checked ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+                  cursor: geminiVisibilityDisabled ? 'default' : 'pointer', opacity: geminiVisibilityDisabled ? 0.6 : 1,
+                },
+              }, [
+                h('input', {
+                  key: 'checkbox', type: 'checkbox', checked, disabled: geminiVisibilityDisabled,
+                  'aria-label': item.name || item.id,
+                  onChange: (event) => toggleGeminiChecked(item.id, event.target.checked),
+                  style: { flex: '0 0 auto', margin: '3px 0 0', cursor: geminiVisibilityDisabled ? 'default' : 'pointer' },
+                }),
+                h('span', { key: 'text', style: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 } }, [
+                  h('span', { key: 'name', style: { fontSize: '12px', lineHeight: '1.5', color: 'var(--dsw-alias-label-primary)' } }, item.name || item.id),
+                  h('span', {
+                    key: 'id',
+                    style: {
+                      fontSize: '11px', lineHeight: '1.5', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+                      color: 'var(--dsw-alias-label-secondary)', wordBreak: 'break-all',
+                    },
+                  }, item.id),
+                ]),
+              ])
+            }))
+          : null,
+        h('div', { key: 'model-hint', style: { marginTop: '6px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('gemini.modelHint')),
+        h('div', { key: 'model-actions', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
+          h('button', {
+            key: 'save', type: 'button', disabled: geminiSaveDisabled, onClick: saveGeminiVisibleModels,
+            style: { ...primaryBtn, opacity: geminiSaveDisabled ? 0.55 : 1, cursor: geminiSaveDisabled ? 'default' : 'pointer' },
+          }, geminiBusy ? t('gemini.saving') : t('gemini.save')),
+          h('button', {
+            key: 'select-all', type: 'button', disabled: geminiSelectAllDisabled, onClick: selectAllGemini,
+            style: { ...secondaryBtn, opacity: geminiSelectAllDisabled ? 0.55 : 1, cursor: geminiSelectAllDisabled ? 'default' : 'pointer' },
+          }, t('gemini.selectAll')),
+          h('button', {
+            key: 'reset', type: 'button', disabled: geminiResetDisabled, onClick: resetGeminiChecked,
+            style: { ...secondaryBtn, opacity: geminiResetDisabled ? 0.55 : 1, cursor: geminiResetDisabled ? 'default' : 'pointer' },
+          }, t('gemini.resetChecked')),
+        ]),
+        gemini.visibilitySupported
+          ? h('div', { key: 'saved', style: { marginTop: '8px', fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } },
+              t('gemini.visibleCount', { count: geminiSavedVisible.length }))
+          : null,
+        geminiNotice ? h('div', { key: 'notice', role: 'status', style: noticeStyle(geminiNotice.tone) }, geminiNotice.text) : null,
+        ...geminiQuotaNodes,
+        h('div', { key: 'quota-note', style: { marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--dsw-alias-border-l1)', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('gemini.quotaNote')),
+      ])
+
       return h('div', {
         style: { height: '100%', overflowY: 'auto', boxSizing: 'border-box', background: 'var(--dsw-alias-bg-base)' },
       }, h('div', {
@@ -1647,7 +2383,7 @@ window.__ModuleLoader__.load({
         h('div', { key: 'title', style: { fontSize: '18px', fontWeight: 600 } }, t('setup.title')),
         h('div', { key: 'desc', style: { marginTop: '6px', fontSize: '13px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('setup.description')),
         tabs,
-        h('div', { key: 'card-wrap', style: { marginTop: '12px' } }, active === 'minimax' ? minimaxCard : qianfanCard),
+        h('div', { key: 'card-wrap', style: { marginTop: '12px' } }, active === 'minimax' ? minimaxCard : active === 'qianfan' ? qianfanCard : geminiCard),
         h('div', { key: 'oauth-card-wrap', style: { marginTop: '16px' } }, h(OfficialOAuthCard, { t })),
       ]))
     }

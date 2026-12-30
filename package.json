@@ -1,8 +1,12 @@
 {
   "name": "@local/dsh-minimax-quota",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Shows MiniMax M Plan, Baidu Qianfan Token Plan and GitHub Copilot quota in the DSH composer dock, following the selected model and switchable in the panel.",
+  "description": "Shows MiniMax M Plan, Baidu Qianfan Token Plan and GitHub Copilot quota in the DSH composer dock, and adds MiniMax, Qianfan and Gemini tabs on the third-party subscriptions page. Each tab lets you tick which models appear in the DSH composer model selector; the Gemini tab also shows free-tier limits from Google Cloud Quotas.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/1148462398-hub/dsh-minimax-quota.git"
+  },
   "type": "module",
   "exports": {
     ".": "./index.js",
