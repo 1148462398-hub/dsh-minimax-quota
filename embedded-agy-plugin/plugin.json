@@ -1,0 +1,11 @@
+{
+  "name": "dsh-bridge",
+  "displayName": "DSH Bridge & Commander",
+  "version": "1.2.0",
+  "description": "Connect Antigravity directly to DeepSeek Harness (DSH): live-mirror all DSH sessions in an interactive MCP App UI, read session timelines and live tool feeds, and send real-time steering or abort directives to any running DSH session.",
+  "suggestedPrompts": [
+    "打开 DSH 会话实时镜像面板",
+    "查看当前正在执行的 DSH 任务状态和最近工具日志",
+    "向正在运行的 DSH 会话发送实时纠偏指令"
+  ]
+}

@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'minimax-quota'
     const POLL_MS = 60000
-    const PROVIDERS = ['minimax', 'qianfan', 'gemini']
+    const PROVIDERS = ['minimax', 'qianfan', 'copilot']
     const QUOTA_PROVIDERS = ['minimax', 'qianfan', 'copilot']
     const USAGE_PATHS = {
       minimax: '/plugins/minimax-quota/usage',
@@ -20,13 +20,13 @@ window.__ModuleLoader__.load({
     }
     const COOKIE_PATH = '/plugins/minimax-quota/qianfan-cookie'
     const CREDENTIALS_PATH = '/plugins/minimax-quota/credentials'
-    const OAUTH_STATUS_PATH = '/plugins/minimax-quota/oauth/status'
-    const OAUTH_START_PATH = '/plugins/minimax-quota/oauth/start'
-    const OAUTH_ANSWER_PATH = '/plugins/minimax-quota/oauth/answer'
-    const OAUTH_CANCEL_PATH = '/plugins/minimax-quota/oauth/cancel'
-    const GEMINI_STATUS_PATH = '/plugins/minimax-quota/gemini-status'
-    const GEMINI_VISIBLE_MODELS_PATH = '/plugins/minimax-quota/gemini-visible-models'
     const REFRESH_EVENT = 'minimax-quota:refresh'
+    const AG_MODELS_PATH = '/plugins/minimax-quota/antigravity-models'
+    const AG_MODE_PATH = '/plugins/minimax-quota/antigravity-mode'
+    const AG_ACTIVITY_PATH = '/plugins/minimax-quota/antigravity-activity'
+    const ONBOARDING_STATUS_PATH = '/plugins/minimax-quota/onboarding/status'
+    const ONBOARDING_RUN_PATH = '/plugins/minimax-quota/onboarding/run'
+    const ONBOARDING_AGY_LOGIN_PATH = '/plugins/minimax-quota/onboarding/agy-login'
 
     const zh = {
       'pill.title.minimax': 'MiniMax',
@@ -46,7 +46,6 @@ window.__ModuleLoader__.load({
       'provider.minimax': 'MiniMax',
       'provider.qianfan': '千帆',
       'provider.copilot': 'Copilot',
-      'provider.gemini': 'Gemini',
       'provider.switchAria': '切换额度来源',
       'panel.title': '订阅额度',
       'panel.subtitle.minimax': 'MiniMax M Plan · 5 小时与本周窗口',
@@ -116,7 +115,7 @@ window.__ModuleLoader__.load({
       'error.generic': '额度读取失败：{message}',
       'error.stale': '刷新失败，显示的是上次数据：{message}',
       'error.retry': '重试',
-      'error.copilotNotLoggedIn': '尚未登录 GitHub Copilot。请在左侧「第三方订阅」→「官方订阅登录（OAuth）」中使用 GitHub 登录。',
+      'error.copilotNotLoggedIn': '尚未登录 GitHub Copilot。请先在 DSH 设置中完成 GitHub Copilot 登录，再查看额度。',
       'error.copilotAuthExpired': 'GitHub Copilot 授权已失效或账号暂未开通 Copilot，请重新登录或检查订阅。',
       'copilot.apiError': 'GitHub Copilot 用量接口返回错误：{message}',
       'a11y.open': '查看订阅额度',
@@ -189,57 +188,149 @@ window.__ModuleLoader__.load({
       'setup.quotaNotAvailable': '配置 Key 后即可显示额度。',
       'setup.qianfan.cookieConfigured': 'Cookie 已配置',
       'setup.qianfan.cookieNotConfigured': 'Cookie 未配置',
-      'oauth.title': '官方订阅登录（OAuth）',
-      'oauth.description': '直接通过官方账号登录订阅，无需在配置文件中填写 API Key。GitHub Copilot 使用设备码登录：点「使用 GitHub 登录」后，在 GitHub 页面输入验证码即可。',
-      'oauth.provider.configured': '已登录',
-      'oauth.provider.notConfigured': '未登录',
-      'oauth.provider.unavailable': '当前 DSH 未注册该登录流程',
-      'oauth.login': '登录',
-      'oauth.loginGithub': '使用 GitHub 登录',
-      'oauth.relogin': '重新登录',
-      'oauth.starting': '正在发起登录…',
-      'oauth.waiting': '等待在浏览器中完成登录…',
-      'oauth.cancelling': '正在取消…',
-      'oauth.openLink': '打开登录页面',
-      'oauth.copyCode': '复制验证码',
-      'oauth.copied': '已复制',
-      'oauth.codeHint': '在 GitHub 登录页输入这个验证码完成授权；完成后这里会自动更新。',
-      'oauth.enterpriseHint': '个人 GitHub 账号请留空，直接点「继续」；只有 GitHub Enterprise 才填写域名。',
-      'oauth.continue': '继续',
-      'oauth.cancel': '取消登录',
-      'oauth.success': '登录成功，授权已保存。',
-      'oauth.successNext': '下一步：打开 设置 → 模型 → 添加模型提供商，选择 {provider}，API Key 留空保存，然后在模型选择器中选择模型。',
-      'oauth.cancelled': '已取消登录。',
-      'oauth.failed': '登录失败：{message}',
-      'oauth.startFailed': '无法发起登录：{message}',
-      'oauth.answerFailed': '提交失败：{message}',
-      'oauth.alreadyRunning': '已有登录流程进行中，请先完成或取消。',
-      'oauth.unavailable': '当前 DSH 无法使用该 OAuth 登录流程。',
-      'oauth.hostUnreachable': '无法连接插件 Host，请刷新页面重试。',
-      'gemini.title': 'Gemini 状态',
-      'gemini.description': 'Google Gemini Developer API：复用凭据库中的 GOOGLE_API_KEY（与 Gemini 模型提供商共用），验证 Key、列出可用的文本生成模型，并从 Google Cloud Quotas 读取项目免费层上限（不含已用量）。勾选要显示的 Gemini 模型后，DSH 对话框下方的模型选择器只列出勾选项。',
-      'gemini.keyLabel': 'API Key（GOOGLE_API_KEY）',
-      'gemini.verified': '验证通过',
-      'gemini.unverified': '未验证',
-      'gemini.checking': '检查中…',
-      'gemini.modelCount': '可用文本模型：{count} 个（接口共返回 {total} 个）',
-      'gemini.modelLabel': '对话框显示的 Gemini 模型',
-      'gemini.modelHint': '在 DSH 对话框下方的模型选择器中只显示勾选的 Gemini 模型，保存后生效。此设置不会切换当前会话或默认模型。',
-      'gemini.checkedCount': '已勾选 {count} / {total}',
-      'gemini.selectAll': '全选',
-      'gemini.resetChecked': '还原',
-      'gemini.save': '保存并应用',
-      'gemini.saving': '应用中…',
-      'gemini.saved': '已应用：对话框显示 {count} 个 Gemini 模型',
-      'gemini.visibleCount': '已保存：对话框显示 {count} 个 Gemini 模型',
-      'gemini.noneSelected': '至少勾选一个模型。',
-      'gemini.noModels': '当前 DSH Gemini 提供商没有可用模型。',
-      'gemini.visibilityUnavailable': '暂时读不到 DSH 模型目录，或配置编辑器不可用；模型显示筛选暂未启用。',
-      'gemini.invalidModels': '所选模型不在当前 DSH Gemini 模型目录中，请刷新后重试。',
-      'gemini.updateFailed': '更新 DSH 模型目录失败：{message}',
-      'gemini.verifyFailed': '配置已提交，但模型目录尚未刷新到预期结果：{message}',
-      'gemini.refresh': '刷新状态',
-      'gemini.refreshing': '刷新中…',
+      'agModels.label': '反重力可用的 DSH 模型',
+      'agModels.hint': '勾选允许反重力指挥（Antigravity）调用的 DSH 模型。不勾选任何一项并保存，表示不限制，沿用执行端当前配置。保存后立即生效，后续反重力指挥任务从勾选的模型里选择执行模型。',
+      'agModels.checkedCount': '已勾选 {count} / {total}',
+      'agModels.selectAll': '全选',
+      'agModels.clear': '清空',
+      'agModels.refresh': '刷新列表',
+      'agModels.refreshing': '刷新中…',
+      'agModels.save': '保存并应用',
+      'agModels.saving': '保存中…',
+      'agModels.loading': '读取模型列表…',
+      'agModels.noModels': '模型列表为空。',
+      'agModels.saved': '已保存：允许反重力使用 {count} 个模型。',
+      'agModels.savedUnlimited': '已保存：不限制反重力使用的模型。',
+      'agModels.saveFailed': '保存失败：{message}',
+      'agModels.loadFailed': '读取失败：{message}',
+      'agModels.stale': '模型列表来自缓存，刷新未完成：{message}',
+      'agModels.configured': '执行端配置：{value}',
+      'agModels.effective': '当前生效：{value}',
+      'agModels.unrestricted': '不限制',
+      'agModels.unavailable': '当前 DSH 未提供模型目录。',
+      'agActivity.title': '反重力指挥',
+      'agActivity.intro': '这里显示当前这条对话里，反重力（负责出方案）有没有参与、进行到哪一步。',
+      'agActivity.refresh': '刷新状态',
+      'agActivity.refreshing': '刷新中…',
+      'agActivity.loading': '读取状态…',
+      'agActivity.loadFailed': '读取状态失败：{message}',
+      'agActivity.noRecord': '还没有反重力指挥记录。用反重力指挥的模型发一条消息后，这里会显示进展。',
+      'agActivity.current': '当前状态',
+      'agActivity.phase.idle': '未使用反重力指挥',
+      'agActivity.phase.expected': '等待交给反重力出方案',
+      'agActivity.phase.sent': '已发出，正在等反重力回复',
+      'agActivity.phase.participated': '反重力已参与，给出了方案',
+      'agActivity.phase.awaiting_confirm': '反重力未返回方案，任务已暂停',
+      'agActivity.phase.approved_dsh': '你已同意本次由 DSH 直接继续',
+      'agActivity.phase.cancelled': '你已取消本次任务',
+      'agActivity.desc.idle': '当前对话没有走反重力指挥流程。',
+      'agActivity.desc.expected': '已收到你的消息，还没发给反重力。在发出去之前，DSH 不会开始动手。',
+      'agActivity.desc.sent': '任务已发给反重力（{model}），正在等它出方案。',
+      'agMode.label': '反重力指挥方式',
+      'agMode.hint': '选择反重力参与和纠偏 DSH 工作的方式。保存后立即对后续工具步骤与新回合生效，无需重启 DSH。',
+      'agMode.option.auto_checkin.title': '方式一：DSH 自动阶段汇报（内置闭环）',
+      'agMode.option.auto_checkin.desc': '在 DSH 选「反重力指挥」模型发任务，反重力先出方案；执行期间每完成指定步数关键操作或连续报错时，DSH 自动暂停并把执行反馈发回同一反重力会话等纠偏。仅作用于反重力指挥会话。',
+      'agMode.option.live_watch.title': '方式二：反重力实时盯梢 + 主动纠偏（全会话流式）',
+      'agMode.option.live_watch.desc': '实时向反重力输出每一步工具执行流（dsh-live-feed.jsonl），不在执行中途按步数停顿；由反重力桌面端（实时镜像面板或后台盯梢）直接阅读工作过程，跑偏时随时主动注入纠偏或拦截下一工具（普通 DSH 会话同样生效）。',
+      'agMode.option.both.title': '两种方式同时启用（推荐）',
+      'agMode.option.both.desc': '同时开启「反重力指挥会话自动阶段汇报」与「全会话实时流盯梢 + 反重力随时主动插手纠偏」。',
+      'agMode.stepsLabel': '关键操作汇报间隔',
+      'agMode.errorsLabel': '连续报错汇报阈值',
+      'agMode.maxCheckinsLabel': '单轮最大复核次数',
+      'agMode.liveWatchErrorFallback': '连续报错达到阈值时仍自动呼叫反重力复核',
+      'agMode.stepsUnit': '{n} 步',
+      'agMode.errorsUnit': '{n} 次',
+      'agMode.timesUnit': '{n} 次',
+      'agMode.current': '当前生效：{label}',
+      'agMode.save': '保存并应用',
+      'agMode.saving': '保存中…',
+      'agMode.reset': '还原',
+      'agMode.loading': '读取指挥方式…',
+      'agMode.saved': '已保存并即时生效：{label}',
+      'agMode.saveFailed': '保存指挥方式失败：{message}',
+      'agMode.loadFailed': '读取指挥方式失败：{message}',
+      'agActivity.desc.participated': '反重力（{model}）已给出方案，DSH 正在按方案执行，并按当前指挥方式实时同步进度或等待纠偏。',
+      'agActivity.desc.participated_checkin': '反重力（{model}）已触发阶段复核，等待 DSH 发送 [DSH 执行反馈] 并获取最新纠偏指令。',
+      'agActivity.statsLabel': '关键步数：{steps} · 阶段复核：{checkins} · 实时纠偏：{steers}',
+      'agViz.subtitle': '按指挥模型分类查看反重力、DSH 自身及子 Agent 的参与占比与模型明细。',
+      'agViz.unit.steps': '按执行步数',
+      'agViz.unit.turns': '按对话回合',
+      'agViz.unit.tools': '按工具调用',
+      'agViz.unitShort.steps': '步',
+      'agViz.unitShort.turns': '回合',
+      'agViz.unitShort.tools': '次工具',
+      'agViz.filter.all': '全部指挥会话 ({count})',
+      'agViz.filter.withSubagents': '含子 Agent ({count})',
+      'agViz.filter.bridgeOnly': '仅桥接调用',
+      'agViz.allSummaryTitle': '当前分类汇总',
+      'agViz.allSummarySub': '{count} 个反重力会话 · {subCount} 个子 Agent',
+      'agViz.workspaceNote': '全库共 {users} 个用户会话（反重力参与 {ag} 个，子 Agent {subs} 个）',
+      'agViz.centerLabel': '反重力参与',
+      'agViz.role.ag': '反重力指挥主导',
+      'agViz.role.dsh': 'DSH 独立执行',
+      'agViz.role.sub': '子 Agent 协作',
+      'agViz.roleSub.ag': '派发 {dispatches} 次 · 复核 {checkins} 次 · 纠偏 {steers} 次',
+      'agViz.roleSub.dsh': '主会话自主执行（无反重力介入）',
+      'agViz.roleSub.sub': '共 {count} 个子 Agent 会话',
+      'agViz.agModelsTitle': '反重力模型参与分布',
+      'agViz.agModelsEmpty': '当前范围暂无反重力模型调用记录。',
+      'agViz.agModelDispatch': '派发 {count} 次',
+      'agViz.dshModelsTitle': 'DSH 与子 Agent 执行模型分布',
+      'agViz.dshModelsEmpty': '当前范围暂无 DSH 模型执行记录。',
+      'agViz.legend.main': '主会话独立',
+      'agViz.legend.guided': '配合反重力执行',
+      'agViz.legend.sub': '子 Agent 执行',
+      'agViz.subagentsTitle': '子 Agent 协作明细 ({count})',
+      'agViz.subagentsEmpty': '当前范围未派生子 Agent（参与度 0%）。',
+      'agViz.subagentFrom': '来自：{parent}',
+      'agViz.gateTitle': '当前指挥门禁状态与事件',
+      'agViz.noSessions': '还没有检测到反重力参与过的会话。用「反重力指挥」模型或桥接工具发一条消息后，这里会生成统计图表。',
+      'agViz.miniSub': '子Agent ×{count}',
+      'agViz.miniLegend': '反重力 {ag}% · DSH {dsh}% · 子Agent {sub}%',
+      'ob.title': '新机一键配置向导',
+      'ob.subtitle': '换电脑或首次安装时，一键完成 Antigravity CLI 检测、Google 登录态校验、双向桥接修复及反重力侧镜像插件安装。',
+      'ob.btn.run': '一键配置连接',
+      'ob.btn.resume': '我已完成，继续配置',
+      'ob.btn.recheck': '重新一键体检并同步',
+      'ob.btn.running': '正在配置…',
+      'ob.btn.download': '去下载安装 Antigravity',
+      'ob.btn.agyLogin': '一键打开 Google 账号登录窗口',
+      'ob.btn.focusKey': '去填写订阅 Key',
+      'ob.progress': '配置进度：{done} / {total} 步（{pct}%）',
+      'ob.nowLabel': '当前状态',
+      'ob.nextLabel': '下一步',
+      'ob.runningNow': '正在检测本机 Antigravity CLI、Google 登录态并自动装配双向连接…',
+      'ob.runningNext': '请稍候（约 2~10 秒），如需你操作会立刻弹出引导按钮。',
+      'ob.loginOpened': '已弹出 Google 登录终端窗口！请在浏览器完成授权，完成后回来点击「我已完成，继续配置」。',
+      'ob.loginFailed': '无法打开登录窗口：{message}',
+      'ob.detailsToggle': '查看 5 步检查详情（{done} / {total} 已完成）',
+      'ob.appliedTitle': '本次自动完成：',
+      'ob.stepDone': '已完成',
+      'ob.stepAction': '待你操作',
+      'ob.stepPending': '待配置',
+      'ob.copilotHint': 'GitHub Copilot 使用 GitHub 账号 OAuth 授权。请在 DSH 设置 → 模型 → GitHub Copilot 完成一次登录后，回来点击「刷新状态」。',
+      'ob.modelFilterToggle': '展开筛选对话框显示的 {provider} 模型（可选）',
+      'ob.saveAndConnect': '保存并接入',
+      'agActivity.desc.awaiting_confirm': '反重力这次没有给出可用方案：{reason}。DSH 已停下，没有继续动手。',
+      'agActivity.desc.awaiting_confirm_plain': '反重力这次没有给出可用方案。DSH 已停下，没有继续动手。',
+      'agActivity.desc.approved_dsh': '你选择本次改由 DSH 直接继续，所以这次的结果没有反重力参与。',
+      'agActivity.desc.cancelled': '你选择取消本次任务，DSH 没有执行。',
+      'agActivity.nextStep': '回到对话，在提问卡片里选一项：重试反重力指挥 / 本次改由 DSH 继续 / 取消本次任务。',
+      'agActivity.unknownModel': '未知模型',
+      'agActivity.modelLabel': '反重力模型：{model}',
+      'agActivity.executorLabel': '动手的 DSH 模型：{model}',
+      'agActivity.updatedLabel': '更新于 {time}',
+      'agActivity.historyTitle': '最近发生了什么',
+      'agActivity.noHistory': '暂无记录。',
+      'agActivity.details': '更多记录（派发 {total} 次，有方案返回 {ok} 次，上游报错 {error} 次）',
+      'agActivity.jobState.ok': '已返回方案',
+      'agActivity.jobState.error': '上游报错',
+      'agActivity.jobState.notSent': '未发出',
+      'agActivity.jobState.pending': '处理中',
+      'agActivity.jobState.empty': '空回复',
+      'modelVisibility.checkedCount': '已勾选 {count} / {total}',
+      'modelVisibility.selectAll': '全选',
+      'modelVisibility.resetChecked': '还原',
       'modelVisibility.label': '对话框显示的 {provider} 模型',
       'modelVisibility.hint': '在 DSH 对话框下方的模型选择器中只显示勾选的 {provider} 模型，保存后生效。此设置不会切换当前会话或默认模型。',
       'modelVisibility.save': '保存并应用',
@@ -254,39 +345,6 @@ window.__ModuleLoader__.load({
       'modelVisibility.updateFailed': '更新 DSH {provider} 模型目录失败：{message}',
       'modelVisibility.verifyFailed': '配置已提交，但 DSH {provider} 模型目录尚未刷新到预期结果：{message}',
       'modelVisibility.saveFailed': '保存 {provider} 模型显示设置失败：{message}',
-      'gemini.keyMissing': '未找到 GOOGLE_API_KEY，请先在 DSH 的模型设置中配置 Gemini，或把 Key 写入凭据库。',
-      'gemini.invalidKey': 'Gemini API Key 无效或未授权。',
-      'gemini.upstreamHttp': 'Gemini 接口返回 HTTP {status}。',
-      'gemini.unreachable': '无法连接 Gemini 模型接口：{message}',
-      'gemini.empty': 'Gemini 接口没有返回可用的文本生成模型。',
-      'gemini.invalidModel': '该模型不在当前 Key 的可用列表中。',
-      'gemini.keyRequired': '尚未配置 Gemini API Key。',
-      'gemini.saveFailed': '保存模型选择失败：{message}',
-      'gemini.quotaTitle': '免费层限额（Cloud Quotas）',
-      'gemini.quotaLoading': '正在读取 Cloud Quotas 免费层上限…',
-      'gemini.quotaSource': '项目 {project} · Google Cloud Quotas 返回的免费层上限，只含上限，不含已用量和剩余量。',
-      'gemini.quotaMatched': '匹配到 Cloud Quotas 模型：{model}',
-      'gemini.quotaAlias': '当前模型 {model} 是别名或未在 Cloud Quotas 中单独列出。下面是当前 Key 可用模型中能匹配到的免费层上限：',
-      'gemini.quotaNoMatch': 'Cloud Quotas 没有返回当前 Key 可用模型的免费层数值（Pro、实验或预览模型常为空）。',
-      'gemini.quotaRpm': 'RPM',
-      'gemini.quotaTpm': 'TPM',
-      'gemini.quotaRpd': 'RPD',
-      'gemini.quotaTpd': '每日 Token',
-      'gemini.quotaUnlimited': '不限',
-      'gemini.quotaRpmUnit': '次/分钟',
-      'gemini.quotaRpdUnit': '次/天',
-      'gemini.quotaTpmUnit': 'tokens/分钟',
-      'gemini.quotaTpdUnit': 'tokens/天',
-      'gemini.quotaNote': '说明：数值是 Google Cloud Quotas 返回的免费层上限；「不限」表示配额值为 -1。部分模型或别名没有数值。已用量和剩余量需要项目开通结算后由 Cloud Monitoring 提供，本页尚未接入。',
-      'gemini.quotaKeyMissing': '未找到只读服务账号凭据 GOOGLE_CLOUD_QUOTA_KEY，未加载免费层限额。',
-      'gemini.quotaKeyInvalid': 'GOOGLE_CLOUD_QUOTA_KEY 不是有效的服务账号 JSON 密钥。',
-      'gemini.quotaPermission': '读取 Cloud Quotas 被拒绝（HTTP {status}）：{message}',
-      'gemini.quotaAuthFailed': '服务账号换取 Google 访问令牌失败：{message}',
-      'gemini.quotaTimeout': '读取 Cloud Quotas 超时。',
-      'gemini.quotaUnreachable': '连接 Cloud Quotas 失败：{message}',
-      'gemini.quotaHttp': 'Cloud Quotas 返回 HTTP {status}。',
-      'gemini.quotaEmpty': 'Cloud Quotas 没有返回可用的免费层配额。',
-      'gemini.quotaGeneric': '读取 Cloud Quotas 失败：{message}',
     }
 
     const en = {
@@ -307,7 +365,6 @@ window.__ModuleLoader__.load({
       'provider.minimax': 'MiniMax',
       'provider.qianfan': 'Qianfan',
       'provider.copilot': 'Copilot',
-      'provider.gemini': 'Gemini',
       'provider.switchAria': 'Switch quota source',
       'panel.title': 'Subscription quota',
       'panel.subtitle.minimax': 'MiniMax M Plan · 5-hour and weekly windows',
@@ -377,7 +434,7 @@ window.__ModuleLoader__.load({
       'error.generic': 'Could not read quota: {message}',
       'error.stale': 'Refresh failed; showing the previous reading: {message}',
       'error.retry': 'Retry',
-      'error.copilotNotLoggedIn': 'GitHub Copilot is not signed in. Open the sidebar "Third-party subscriptions" → "Official subscription sign-in (OAuth)" and sign in with GitHub.',
+      'error.copilotNotLoggedIn': 'GitHub Copilot is not signed in. Sign in to GitHub Copilot in DSH settings, then check the quota again.',
       'error.copilotAuthExpired': 'The GitHub Copilot authorization expired or the account has no Copilot access. Sign in again or check the subscription.',
       'copilot.apiError': 'The GitHub Copilot usage API returned an error: {message}',
       'a11y.open': 'View subscription quota',
@@ -450,57 +507,146 @@ window.__ModuleLoader__.load({
       'setup.quotaNotAvailable': 'Quota appears once a key is configured.',
       'setup.qianfan.cookieConfigured': 'Cookie configured',
       'setup.qianfan.cookieNotConfigured': 'Cookie not configured',
-      'oauth.title': 'Official subscription sign-in (OAuth)',
-      'oauth.description': 'Sign in to official subscription accounts without entering an API key in settings. GitHub Copilot uses a device code: choose Sign in with GitHub, then enter the code on the GitHub page.',
-      'oauth.provider.configured': 'Signed in',
-      'oauth.provider.notConfigured': 'Not signed in',
-      'oauth.provider.unavailable': 'This sign-in flow is not registered in DSH',
-      'oauth.login': 'Sign in',
-      'oauth.loginGithub': 'Sign in with GitHub',
-      'oauth.relogin': 'Sign in again',
-      'oauth.starting': 'Starting sign-in…',
-      'oauth.waiting': 'Waiting for you to finish signing in…',
-      'oauth.cancelling': 'Cancelling…',
-      'oauth.openLink': 'Open sign-in page',
-      'oauth.copyCode': 'Copy code',
-      'oauth.copied': 'Copied',
-      'oauth.codeHint': 'Enter this code on the GitHub sign-in page to authorize; this panel updates automatically when finished.',
-      'oauth.enterpriseHint': 'For a personal GitHub account, leave this blank and choose Continue. Only GitHub Enterprise needs a domain.',
-      'oauth.continue': 'Continue',
-      'oauth.cancel': 'Cancel sign-in',
-      'oauth.success': 'Signed in; the authorization has been saved.',
-      'oauth.successNext': 'Next: open Settings → Models → Add model provider, choose {provider}, leave the API key blank and save, then pick a model in the model selector.',
-      'oauth.cancelled': 'Sign-in was cancelled.',
-      'oauth.failed': 'Sign-in failed: {message}',
-      'oauth.startFailed': 'Could not start sign-in: {message}',
-      'oauth.answerFailed': 'Could not submit: {message}',
-      'oauth.alreadyRunning': 'Another sign-in is already in progress; finish or cancel it first.',
-      'oauth.unavailable': 'This OAuth sign-in flow is unavailable in the current DSH.',
-      'oauth.hostUnreachable': 'Could not reach the plugin Host. Refresh the page and try again.',
-      'gemini.title': 'Gemini status',
-      'gemini.description': 'Google Gemini Developer API: reuses GOOGLE_API_KEY from the credential store (shared with the Gemini model provider), verifies the key, lists available text-generation models, and reads the project free-tier limits from Google Cloud Quotas (limits only, no usage). Ticked Gemini models are the only Google models listed in the DSH model picker below the message box.',
-      'gemini.keyLabel': 'API key (GOOGLE_API_KEY)',
-      'gemini.verified': 'Verified',
-      'gemini.unverified': 'Not verified',
-      'gemini.checking': 'Checking…',
-      'gemini.modelCount': 'Available text models: {count} (API returned {total} in total)',
-      'gemini.modelLabel': 'Gemini models shown in the message box',
-      'gemini.modelHint': 'Only ticked Gemini models will appear in the DSH model picker below the message box after you save. This does not switch the current session or default model.',
-      'gemini.checkedCount': 'Ticked {count} / {total}',
-      'gemini.selectAll': 'Select all',
-      'gemini.resetChecked': 'Reset',
-      'gemini.save': 'Save and apply',
-      'gemini.saving': 'Applying…',
-      'gemini.saved': 'Applied: the message box lists {count} Gemini models',
-      'gemini.visibleCount': 'Saved: the message box lists {count} Gemini models',
-      'gemini.noneSelected': 'Tick at least one model.',
-      'gemini.noModels': 'The DSH Google provider currently has no available models.',
-      'gemini.visibilityUnavailable': 'The DSH model catalog or configuration editor is unavailable; model visibility is disabled.',
-      'gemini.invalidModels': 'A selected model is not in the current DSH Gemini catalog. Refresh and try again.',
-      'gemini.updateFailed': 'Could not update the DSH model catalog: {message}',
-      'gemini.verifyFailed': 'The configuration was submitted, but the model catalog did not refresh to the expected result: {message}',
-      'gemini.refresh': 'Refresh status',
-      'gemini.refreshing': 'Refreshing…',
+      'agModels.label': 'DSH models Antigravity may use',
+      'agModels.hint': 'Tick the DSH models Antigravity Commander may call. Saving with nothing ticked means no restriction and keeps the executor configuration. Changes apply to the next Antigravity Commander turn; the executor model is picked from the ticked list.',
+      'agModels.checkedCount': '{count} of {total} ticked',
+      'agModels.selectAll': 'Select all',
+      'agModels.clear': 'Clear',
+      'agModels.refresh': 'Refresh list',
+      'agModels.refreshing': 'Refreshing…',
+      'agModels.save': 'Save and apply',
+      'agModels.saving': 'Saving…',
+      'agModels.loading': 'Loading models…',
+      'agModels.noModels': 'No models in the catalog.',
+      'agModels.saved': 'Saved: Antigravity may use {count} models.',
+      'agModels.savedUnlimited': 'Saved: no restriction on the models Antigravity may use.',
+      'agModels.saveFailed': 'Save failed: {message}',
+      'agModels.loadFailed': 'Load failed: {message}',
+      'agModels.stale': 'The model list is cached; refresh did not finish: {message}',
+      'agModels.configured': 'Executor config: {value}',
+      'agModels.effective': 'In effect: {value}',
+      'agModels.unrestricted': 'Unrestricted',
+      'agModels.unavailable': 'The DSH model catalog is unavailable.',
+      'agActivity.title': 'Antigravity Commander',
+      'agActivity.intro': 'Shows whether Antigravity (the planner) took part in this conversation and how far it has got.',
+      'agActivity.refresh': 'Refresh status',
+      'agActivity.refreshing': 'Refreshing…',
+      'agActivity.loading': 'Loading status…',
+      'agActivity.loadFailed': 'Could not load the status: {message}',
+      'agActivity.noRecord': 'No Antigravity Commander record yet. Send a message with a Commander model selected and the progress shows up here.',
+      'agActivity.current': 'Current status',
+      'agActivity.phase.idle': 'Commander not used',
+      'agActivity.phase.expected': 'Waiting to hand the task to Antigravity',
+      'agActivity.phase.sent': 'Sent; waiting for Antigravity to reply',
+      'agActivity.phase.participated': 'Antigravity took part and returned a plan',
+      'agActivity.phase.awaiting_confirm': 'No plan from Antigravity; task paused',
+      'agActivity.phase.approved_dsh': 'You agreed to let DSH continue directly',
+      'agActivity.phase.cancelled': 'You cancelled this task',
+      'agActivity.desc.idle': 'This conversation did not use the Commander flow.',
+      'agActivity.desc.expected': 'Your message is in, but it has not been sent to Antigravity yet. DSH does no work until it is sent.',
+      'agActivity.desc.sent': 'The task was sent to Antigravity ({model}); waiting for its plan.',
+      'agMode.label': 'Antigravity Commanding Mode',
+      'agMode.hint': 'Choose how Antigravity participates in and steers DSH work. Saved changes apply immediately to subsequent tool steps and turns without restarting DSH.',
+      'agMode.option.auto_checkin.title': 'Mode 1: DSH Auto Stage Check-ins (Built-in Loop)',
+      'agMode.option.auto_checkin.desc': 'When using an Antigravity Commander model, Antigravity plans first; during execution DSH pauses every N mutating steps or on consecutive errors to report back to the same Antigravity session for adjustments. Applies to Commander sessions only.',
+      'agMode.option.live_watch.title': 'Mode 2: Antigravity Live Watch + Active Steering (All Sessions)',
+      'agMode.option.live_watch.desc': 'Streams every tool step to dsh-live-feed.jsonl without pausing mid-task on step milestones. Antigravity Desktop (mirror panel or background watcher) reads live progress and can inject steering or block the next tool on any DSH session.',
+      'agMode.option.both.title': 'Enable Both Modes (Recommended)',
+      'agMode.option.both.desc': 'Combines automatic stage check-ins for Commander sessions with live streaming & active steering across all DSH sessions.',
+      'agMode.stepsLabel': 'Check-in interval',
+      'agMode.errorsLabel': 'Consecutive error threshold',
+      'agMode.maxCheckinsLabel': 'Max check-ins per turn',
+      'agMode.liveWatchErrorFallback': 'Still pause to ask Antigravity on consecutive tool errors',
+      'agMode.stepsUnit': '{n} steps',
+      'agMode.errorsUnit': '{n} errors',
+      'agMode.timesUnit': '{n} max',
+      'agMode.current': 'In effect: {label}',
+      'agMode.save': 'Save and apply',
+      'agMode.saving': 'Saving…',
+      'agMode.reset': 'Reset',
+      'agMode.loading': 'Loading commanding mode…',
+      'agMode.saved': 'Saved and active immediately: {label}',
+      'agMode.saveFailed': 'Could not save mode: {message}',
+      'agMode.loadFailed': 'Could not load mode: {message}',
+      'agActivity.desc.participated': 'Antigravity ({model}) returned a plan and DSH is executing it under the active commanding mode for live supervision and steering.',
+      'agActivity.desc.participated_checkin': 'Stage check-in triggered for Antigravity ({model}); waiting for DSH to send [DSH 执行反馈] and receive updated instructions.',
+      'agActivity.statsLabel': 'Mutating steps: {steps} · Check-ins: {checkins} · Live steers: {steers}',
+      'agViz.subtitle': 'Visual breakdown of Antigravity, DSH self, and Subagent participation categorized by commander model.',
+      'agViz.unit.steps': 'By steps',
+      'agViz.unit.turns': 'By turns',
+      'agViz.unit.tools': 'By tool calls',
+      'agViz.unitShort.steps': 'steps',
+      'agViz.unitShort.turns': 'turns',
+      'agViz.unitShort.tools': 'tools',
+      'agViz.filter.all': 'All sessions ({count})',
+      'agViz.filter.withSubagents': 'With Subagents ({count})',
+      'agViz.filter.bridgeOnly': 'Bridge only',
+      'agViz.allSummaryTitle': 'Category Aggregate',
+      'agViz.allSummarySub': '{count} AG sessions · {subCount} subagents',
+      'agViz.workspaceNote': '{users} user sessions scanned ({ag} with Antigravity, {subs} subagents)',
+      'agViz.centerLabel': 'Antigravity',
+      'agViz.role.ag': 'Antigravity-led',
+      'agViz.role.dsh': 'DSH Autonomous',
+      'agViz.role.sub': 'Subagents',
+      'agViz.roleSub.ag': '{dispatches} dispatches · {checkins} check-ins · {steers} steers',
+      'agViz.roleSub.dsh': 'Main session without Antigravity',
+      'agViz.roleSub.sub': '{count} child subagent sessions',
+      'agViz.agModelsTitle': 'Antigravity Models',
+      'agViz.agModelsEmpty': 'No Antigravity model calls in this scope.',
+      'agViz.agModelDispatch': '{count} dispatches',
+      'agViz.dshModelsTitle': 'DSH & Subagent Execution Models',
+      'agViz.dshModelsEmpty': 'No DSH execution model records in this scope.',
+      'agViz.legend.main': 'Autonomous',
+      'agViz.legend.guided': 'Guided by AG',
+      'agViz.legend.sub': 'Subagent',
+      'agViz.subagentsTitle': 'Subagent Collaboration ({count})',
+      'agViz.subagentsEmpty': 'No subagents spawned in this scope (0%).',
+      'agViz.subagentFrom': 'Parent: {parent}',
+      'agViz.gateTitle': 'Commander Gate Status & Timeline',
+      'agViz.noSessions': 'No Antigravity-involved sessions detected yet. Send a message using an Antigravity Commander model or bridge tool to populate charts.',
+      'agViz.miniSub': 'Sub ×{count}',
+      'agViz.miniLegend': 'AG {ag}% · DSH {dsh}% · Sub {sub}%',
+      'ob.title': 'One-Click Connection Wizard',
+      'ob.subtitle': 'On a new computer or fresh install, verify Antigravity CLI, Google sign-in, DSH bridge paths, and install the companion mirror plugin in one click.',
+      'ob.btn.run': 'One-click setup',
+      'ob.btn.resume': 'Done, continue setup',
+      'ob.btn.recheck': 'Re-check & sync',
+      'ob.btn.running': 'Configuring…',
+      'ob.btn.download': 'Download Antigravity',
+      'ob.btn.agyLogin': 'Open Google Sign-In Window',
+      'ob.btn.focusKey': 'Enter Subscription Key',
+      'ob.progress': 'Progress: {done} / {total} steps ({pct}%)',
+      'ob.nowLabel': 'Current',
+      'ob.nextLabel': 'Next',
+      'ob.runningNow': 'Detecting local Antigravity CLI, Google sign-in, and wiring bidirectional bridge…',
+      'ob.runningNext': 'Please wait a moment; if user action is needed, a button will appear here.',
+      'ob.loginOpened': 'Google sign-in terminal launched! Finish authorizing in your browser, then click "Done, continue setup".',
+      'ob.loginFailed': 'Could not open login window: {message}',
+      'ob.detailsToggle': 'Show 5-step checklist ({done} / {total} ready)',
+      'ob.appliedTitle': 'Applied automatically:',
+      'ob.stepDone': 'Ready',
+      'ob.stepAction': 'Action needed',
+      'ob.stepPending': 'Pending',
+      'ob.copilotHint': 'GitHub Copilot uses GitHub OAuth. Sign in via DSH Settings → Models → GitHub Copilot, then click Refresh here.',
+      'ob.modelFilterToggle': 'Show {provider} model visibility filter (optional)',
+      'ob.saveAndConnect': 'Save & connect',
+      'agActivity.desc.awaiting_confirm': 'Antigravity did not return a usable plan this time: {reason}. DSH has stopped and done no further work.',
+      'agActivity.desc.awaiting_confirm_plain': 'Antigravity did not return a usable plan this time. DSH has stopped and done no further work.',
+      'agActivity.desc.approved_dsh': 'You chose to let DSH continue directly, so Antigravity did not take part this time.',
+      'agActivity.desc.cancelled': 'You cancelled this task; DSH did nothing.',
+      'agActivity.nextStep': 'Go back to the conversation and pick one in the question card: Retry Antigravity Commander / Let DSH continue this time / Cancel this task.',
+      'agActivity.unknownModel': 'unknown model',
+      'agActivity.modelLabel': 'Planner model: {model}',
+      'agActivity.executorLabel': 'Working DSH model: {model}',
+      'agActivity.updatedLabel': 'Updated {time}',
+      'agActivity.historyTitle': 'What happened recently',
+      'agActivity.noHistory': 'No records yet.',
+      'agActivity.details': 'More records ({total} dispatches, {ok} plans returned, {error} upstream errors)',
+      'agActivity.jobState.ok': 'Plan returned',
+      'agActivity.jobState.error': 'Upstream error',
+      'agActivity.jobState.notSent': 'Not sent',
+      'agActivity.jobState.pending': 'In progress',
+      'agActivity.jobState.empty': 'Empty reply',
       'modelVisibility.label': '{provider} models shown in the message box',
       'modelVisibility.hint': 'Only ticked {provider} models will appear in the DSH model picker below the message box after you save. This does not switch the current session or default model.',
       'modelVisibility.save': 'Save and apply',
@@ -515,39 +661,9 @@ window.__ModuleLoader__.load({
       'modelVisibility.updateFailed': 'Could not update the DSH {provider} model catalog: {message}',
       'modelVisibility.verifyFailed': 'The configuration was submitted, but the DSH {provider} model catalog did not refresh to the expected result: {message}',
       'modelVisibility.saveFailed': 'Could not save the {provider} model visibility setting: {message}',
-      'gemini.keyMissing': 'GOOGLE_API_KEY was not found. Configure Gemini in DSH model settings or add the key to the credential store first.',
-      'gemini.invalidKey': 'The Gemini API key is invalid or unauthorized.',
-      'gemini.upstreamHttp': 'The Gemini API returned HTTP {status}.',
-      'gemini.unreachable': 'Could not reach the Gemini models API: {message}',
-      'gemini.empty': 'The Gemini API returned no usable text-generation models.',
-      'gemini.invalidModel': 'The model is not in the available list for this key.',
-      'gemini.keyRequired': 'No Gemini API key is configured yet.',
-      'gemini.saveFailed': 'Could not save the model choice: {message}',
-      'gemini.quotaTitle': 'Free-tier limits (Cloud Quotas)',
-      'gemini.quotaLoading': 'Loading free-tier limits from Cloud Quotas…',
-      'gemini.quotaSource': 'Project {project} · free-tier limits from Google Cloud Quotas; ceilings only, no usage or remaining amount.',
-      'gemini.quotaMatched': 'Matched Cloud Quotas model: {model}',
-      'gemini.quotaAlias': '{model} is an alias or is not listed separately in Cloud Quotas. Free-tier limits matched to models available for this key are listed below:',
-      'gemini.quotaNoMatch': 'Cloud Quotas returned no free-tier values for models available to this key (often empty for Pro, experimental or preview models).',
-      'gemini.quotaRpm': 'RPM',
-      'gemini.quotaTpm': 'TPM',
-      'gemini.quotaRpd': 'RPD',
-      'gemini.quotaTpd': 'Daily tokens',
-      'gemini.quotaUnlimited': 'Unlimited',
-      'gemini.quotaRpmUnit': 'requests/min',
-      'gemini.quotaRpdUnit': 'requests/day',
-      'gemini.quotaTpmUnit': 'tokens/min',
-      'gemini.quotaTpdUnit': 'tokens/day',
-      'gemini.quotaNote': 'Note: values are free-tier ceilings from Google Cloud Quotas; "Unlimited" means a quota value of -1. Some models or aliases have no value. Usage and remaining amounts come from Cloud Monitoring after billing is enabled on the project, and are not wired into this page yet.',
-      'gemini.quotaKeyMissing': 'GOOGLE_CLOUD_QUOTA_KEY was not found; free-tier limits were not loaded.',
-      'gemini.quotaKeyInvalid': 'GOOGLE_CLOUD_QUOTA_KEY is not a valid service-account JSON key.',
-      'gemini.quotaPermission': 'Cloud Quotas refused the read (HTTP {status}): {message}',
-      'gemini.quotaAuthFailed': 'The service account could not obtain a Google access token: {message}',
-      'gemini.quotaTimeout': 'The Cloud Quotas read timed out.',
-      'gemini.quotaUnreachable': 'Could not reach Cloud Quotas: {message}',
-      'gemini.quotaHttp': 'Cloud Quotas returned HTTP {status}.',
-      'gemini.quotaEmpty': 'Cloud Quotas returned no usable free-tier limits.',
-      'gemini.quotaGeneric': 'Could not read Cloud Quotas: {message}',
+      'modelVisibility.checkedCount': 'Ticked {count} / {total}',
+      'modelVisibility.selectAll': 'Select all',
+      'modelVisibility.resetChecked': 'Reset',
     }
 
     function clampPercent(value) {
@@ -1019,34 +1135,6 @@ window.__ModuleLoader__.load({
       return t('error.generic', { message: (result && (result.message || result.code)) || 'unknown' })
     }
 
-    function geminiStatusErrorText(result, t) {
-      const code = result && result.code
-      if (code === 'MISSING_CREDENTIAL' || code === 'GEMINI_KEY_REQUIRED') return t('gemini.keyMissing')
-      if (code === 'INVALID_KEY') return t('gemini.invalidKey')
-      if (code === 'TIMEOUT') return t('error.timeout')
-      if (code === 'UPSTREAM_UNREACHABLE' || code === 'NETWORK') {
-        return t('gemini.unreachable', { message: (result && result.message) || t('error.network') })
-      }
-      if (typeof code === 'string' && code.startsWith('UPSTREAM_HTTP_')) {
-        return t('gemini.upstreamHttp', { status: (result && result.status) || code.slice('UPSTREAM_HTTP_'.length) })
-      }
-      if (code === 'INVALID_MODEL' || code === 'MODEL_NOT_AVAILABLE') return t('gemini.invalidModel')
-      if (code === 'EMPTY_RESPONSE') return t('gemini.empty')
-      return t('error.generic', { message: (result && (result.message || result.code)) || 'unknown' })
-    }
-
-    function geminiVisibilityErrorText(result, t) {
-      const code = result && result.code
-      if (code === 'INVALID_MODELS') return t('gemini.invalidModels')
-      if (code === 'VISIBILITY_UNAVAILABLE' || code === 'CATALOG_UNAVAILABLE') return t('gemini.visibilityUnavailable')
-      if (code === 'VISIBILITY_UPDATE_FAILED' || code === 'STATE_WRITE_FAILED') {
-        return t('gemini.updateFailed', { message: (result && result.message) || code })
-      }
-      if (code === 'VISIBILITY_VERIFY_FAILED') {
-        return t('gemini.verifyFailed', { message: (result && result.message) || code })
-      }
-      return geminiStatusErrorText(result, t)
-    }
 
     function modelVisibilityErrorText(result, t, provider) {
       const code = result && result.code
@@ -1063,57 +1151,6 @@ window.__ModuleLoader__.load({
       return t('modelVisibility.saveFailed', { provider, message: (result && (result.message || result.code)) || 'unknown' })
     }
 
-    function geminiQuotaModelMatch(modelId, quotaModel) {
-      if (typeof modelId !== 'string' || typeof quotaModel !== 'string' || !modelId || !quotaModel) return false
-      if (modelId === quotaModel) return true
-      const base = modelId
-        .replace(/-preview(?:-[a-z0-9]+)*$/i, '')
-        .replace(/-it$/i, '')
-      return base === quotaModel
-    }
-
-    function geminiQuotaValueText(value, t) {
-      if (value === null || value === undefined || value === '') return null
-      const n = Number(value)
-      if (!Number.isFinite(n)) return null
-      if (n === -1) return t('gemini.quotaUnlimited')
-      return formatAmount(n)
-    }
-
-    function geminiQuotaMetricItems(row, t) {
-      if (!row) return []
-      return [
-        { key: 'rpm', label: t('gemini.quotaRpm'), unit: t('gemini.quotaRpmUnit'), value: geminiQuotaValueText(row.rpm, t) },
-        { key: 'tpm', label: t('gemini.quotaTpm'), unit: t('gemini.quotaTpmUnit'), value: geminiQuotaValueText(row.tpm, t) },
-        { key: 'rpd', label: t('gemini.quotaRpd'), unit: t('gemini.quotaRpdUnit'), value: geminiQuotaValueText(row.rpd, t) },
-        { key: 'tpd', label: t('gemini.quotaTpd'), unit: t('gemini.quotaTpdUnit'), value: geminiQuotaValueText(row.tpd, t) },
-      ].filter((item) => item.value !== null)
-    }
-
-    function geminiQuotaSummaryText(row, t) {
-      return geminiQuotaMetricItems(row, t).map((item) => (
-        item.value === t('gemini.quotaUnlimited')
-          ? `${item.label} ${item.value}`
-          : `${item.label} ${item.value} ${item.unit}`
-      )).join(' · ')
-    }
-
-    function geminiQuotaErrorText(quota, t) {
-      const code = quota && quota.code
-      if (code === 'QUOTA_KEY_MISSING') return t('gemini.quotaKeyMissing')
-      if (code === 'QUOTA_KEY_INVALID') return t('gemini.quotaKeyInvalid')
-      if (code === 'QUOTA_PERMISSION_DENIED') {
-        return t('gemini.quotaPermission', { status: (quota && quota.status) || 403, message: (quota && quota.message) || '' })
-      }
-      if (code === 'QUOTA_AUTH_FAILED') return t('gemini.quotaAuthFailed', { message: (quota && quota.message) || '' })
-      if (code === 'QUOTA_TIMEOUT') return t('gemini.quotaTimeout')
-      if (code === 'QUOTA_UNREACHABLE') return t('gemini.quotaUnreachable', { message: (quota && quota.message) || t('error.network') })
-      if (typeof code === 'string' && code.startsWith('QUOTA_HTTP_')) {
-        return t('gemini.quotaHttp', { status: (quota && quota.status) || code.slice('QUOTA_HTTP_'.length) })
-      }
-      if (code === 'QUOTA_EMPTY' || code === 'QUOTA_BAD_RESPONSE') return t('gemini.quotaEmpty')
-      return t('gemini.quotaGeneric', { message: (quota && (quota.message || quota.code)) || 'unknown' })
-    }
 
     function qianfanQuotaNoticeFromBody(body, t) {
       const code = body && body.code
@@ -1123,242 +1160,6 @@ window.__ModuleLoader__.load({
       return { tone: 'error', text: errorText({ code: code || 'UNKNOWN', message: (body && body.message) || '', status: body && body.status }, t) }
     }
 
-    function OfficialOAuthCard(props) {
-      const t = props && props.t
-      if (typeof t !== 'function') throw new Error('OAuth card requires its translation function')
-      const [snapshot, setSnapshot] = useState({ status: 'idle', provider: null, method: null, notices: [], prompt: null, error: null, providers: [] })
-      const [answer, setAnswer] = useState('')
-      const [busy, setBusy] = useState(false)
-      const [actionError, setActionError] = useState(null)
-      const [copied, setCopied] = useState(false)
-      const running = snapshot.status === 'running' || snapshot.status === 'cancelling'
-      const promptId = snapshot.prompt ? snapshot.prompt.id : null
-
-      const fetchStatus = async () => {
-        try {
-          const response = await fetch(requestUrl(OAUTH_STATUS_PATH), { credentials: 'same-origin', headers: { accept: 'application/json' } })
-          const body = await response.json().catch(() => null)
-          if (!response.ok || !body || body.ok !== true) {
-            const code = body && body.code
-            setActionError(code === 'OAUTH_UNAVAILABLE' ? t('oauth.unavailable') : (body && body.message) || `HTTP ${response.status}`)
-            return
-          }
-          setSnapshot((prev) => ({
-            status: typeof body.status === 'string' ? body.status : prev.status,
-            provider: body.provider === undefined ? prev.provider : body.provider,
-            method: body.method === undefined ? prev.method : body.method,
-            notices: Array.isArray(body.notices) ? body.notices : [],
-            prompt: body.prompt || null,
-            error: body.error || null,
-            providers: Array.isArray(body.providers) ? body.providers : prev.providers,
-          }))
-          setActionError(null)
-        } catch {
-          setActionError(t('oauth.hostUnreachable'))
-        }
-      }
-
-      useEffect(() => {
-        fetchStatus()
-      }, [])
-
-      useEffect(() => {
-        if (!running) return undefined
-        const timer = window.setInterval(fetchStatus, 1000)
-        return () => window.clearInterval(timer)
-      }, [running])
-
-      useEffect(() => {
-        setAnswer('')
-        setCopied(false)
-      }, [promptId])
-
-      async function postJson(path, payload) {
-        try {
-          const response = await fetch(requestUrl(path), {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify(payload || {}),
-          })
-          const body = await response.json().catch(() => null)
-          return { response, body }
-        } catch (error) {
-          return { response: null, body: null, error }
-        }
-      }
-
-      async function startOAuth(providerId) {
-        setBusy(true)
-        setActionError(null)
-        const { response, body, error } = await postJson(OAUTH_START_PATH, { provider: providerId, method: 'oauth' })
-        if (!response) {
-          setActionError(t('oauth.startFailed', { message: error && error.message ? error.message : String(error) }))
-          setBusy(false)
-          return
-        }
-        if (!response.ok || !body || body.ok !== true) {
-          const code = body && body.code
-          const message = code === 'ALREADY_IN_FLIGHT' ? t('oauth.alreadyRunning')
-            : (code === 'OAUTH_FLOW_MISSING' || code === 'OAUTH_UNAVAILABLE') ? t('oauth.unavailable')
-              : (body && body.message) || code || `HTTP ${response.status}`
-          setActionError(t('oauth.startFailed', { message }))
-        } else if (body.state) {
-          setSnapshot((prev) => ({
-            status: body.state.status || 'running',
-            provider: body.state.provider || providerId,
-            method: body.state.method || 'oauth',
-            notices: Array.isArray(body.state.notices) ? body.state.notices : [],
-            prompt: body.state.prompt || null,
-            error: body.state.error || null,
-            providers: prev.providers,
-          }))
-        }
-        setBusy(false)
-        fetchStatus()
-      }
-
-      async function submitAnswer() {
-        const prompt = snapshot.prompt
-        if (!prompt) return
-        setActionError(null)
-        const { response, body, error } = await postJson(OAUTH_ANSWER_PATH, { promptId: prompt.id, value: answer })
-        if (!response) {
-          setActionError(t('oauth.answerFailed', { message: error && error.message ? error.message : String(error) }))
-          return
-        }
-        if (!response.ok || !body || body.ok !== true) {
-          setActionError(t('oauth.answerFailed', { message: (body && body.code) || `HTTP ${response.status}` }))
-          return
-        }
-        setAnswer('')
-        fetchStatus()
-      }
-
-      async function cancelOAuth() {
-        setActionError(null)
-        const { response } = await postJson(OAUTH_CANCEL_PATH, {})
-        if (!response) setActionError(t('oauth.hostUnreachable'))
-        fetchStatus()
-      }
-
-      function copy(value) {
-        try {
-          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-            navigator.clipboard.writeText(value).then(() => {
-              setCopied(true)
-              window.setTimeout(() => setCopied(false), 1500)
-            }).catch(() => {})
-          }
-        } catch {}
-      }
-
-      const providers = Array.isArray(snapshot.providers) ? snapshot.providers : []
-      const activeLabel = (providerId) => {
-        const found = providers.find((item) => item.id === providerId)
-        return (found && found.label) || providerId || ''
-      }
-      const cardStyle = {
-        marginTop: '16px', padding: '20px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px',
-        background: 'var(--dsw-alias-bg-layer-1)', boxSizing: 'border-box',
-      }
-      const btn = (primary) => ({
-        height: '34px', padding: '0 14px',
-        border: primary ? '1px solid var(--dsw-alias-brand-primary)' : '1px solid var(--dsw-alias-border-l2)',
-        borderRadius: '8px', background: primary ? 'transparent' : 'var(--dsw-alias-bg-layer-2)',
-        color: primary ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-primary)',
-        fontSize: '12px', fontWeight: primary ? 600 : 400, fontFamily: 'inherit', cursor: 'pointer',
-      })
-      const codeStyle = {
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '18px', fontWeight: 700, letterSpacing: '2px',
-        padding: '6px 10px', borderRadius: '8px', background: 'var(--dsw-alias-bg-base)',
-        border: '1px solid var(--dsw-alias-border-l2)', color: 'var(--dsw-alias-label-primary)', userSelect: 'all',
-      }
-
-      const children = [
-        h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600 } }, t('oauth.title')),
-        h('div', { key: 'desc', style: { marginTop: '4px', fontSize: '12px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('oauth.description')),
-        h('div', { key: 'providers', style: { marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' } },
-          providers.length > 0
-            ? providers.map((provider) => h('div', {
-                key: provider.id,
-                style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '10px 12px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '10px', background: 'var(--dsw-alias-bg-layer-2)' },
-              }, [
-                h('div', { key: 'info', style: { minWidth: 0 } }, [
-                  h('div', { key: 'label', style: { fontSize: '13px', fontWeight: 600 } }, provider.label || provider.id),
-                  h('div', { key: 'state', style: { marginTop: '2px', fontSize: '11px', color: provider.configured ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-label-secondary)' } },
-                    !provider.available ? t('oauth.provider.unavailable') : (provider.configured ? t('oauth.provider.configured') : t('oauth.provider.notConfigured'))),
-                ]),
-                h('button', {
-                  key: 'signin',
-                  type: 'button',
-                  disabled: busy || running || !provider.available,
-                  onClick: () => startOAuth(provider.id),
-                  style: btn(true),
-                }, provider.id === 'github-copilot' ? t('oauth.loginGithub') : (provider.configured ? t('oauth.relogin') : t('oauth.login'))),
-              ]))
-            : h('div', { key: 'loading', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('pill.loading')),
-        ),
-      ]
-      if (actionError) {
-        children.push(h('div', { key: 'action-error', role: 'alert', style: { marginTop: '10px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-state-error-primary)', overflowWrap: 'anywhere' } }, actionError))
-      }
-      if (running) {
-        const statusLabel = snapshot.status === 'cancelling' ? t('oauth.cancelling') : t('oauth.waiting')
-        const activeChildren = [
-          h('div', { key: 'active-title', style: { fontSize: '12px', fontWeight: 600 } }, activeLabel(snapshot.provider) + ' · ' + statusLabel),
-        ]
-        snapshot.notices.forEach((notice, index) => {
-          activeChildren.push(h('div', { key: 'notice-' + index, style: { marginTop: '8px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, [
-            h('div', { key: 'message' }, notice.message || ''),
-            notice.url ? h('div', { key: 'url', style: { marginTop: '6px' } }, h('a', {
-              href: notice.url, target: '_blank', rel: 'noopener noreferrer',
-              style: { display: 'inline-flex', alignItems: 'center', height: '30px', padding: '0 12px', boxSizing: 'border-box', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', background: 'var(--dsw-alias-bg-layer-2)', color: 'var(--dsw-alias-label-primary)', fontSize: '12px', textDecoration: 'none' },
-            }, t('oauth.openLink'))) : null,
-            notice.code ? h('div', { key: 'code-row', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '6px' } }, [
-              h('div', { key: 'code', style: codeStyle }, notice.code),
-              h('button', { key: 'copy', type: 'button', onClick: () => copy(notice.code), style: btn(false) }, copied ? t('oauth.copied') : t('oauth.copyCode')),
-            ]) : null,
-            notice.code ? h('div', { key: 'hint', style: { marginTop: '6px', fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } }, t('oauth.codeHint')) : null,
-          ]))
-        })
-        if (snapshot.prompt) {
-          activeChildren.push(h('div', { key: 'prompt', style: { marginTop: '10px' } }, [
-            h('div', { key: 'message', style: { fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-primary)' } }, snapshot.prompt.message || ''),
-            snapshot.provider === 'github-copilot' && snapshot.prompt.kind === 'text'
-              ? h('div', { key: 'hint', style: { marginTop: '4px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, t('oauth.enterpriseHint'))
-              : null,
-            snapshot.prompt.kind === 'select' && Array.isArray(snapshot.prompt.options)
-              ? h('select', {
-                  key: 'select', value: answer, onChange: (event) => setAnswer(event.target.value),
-                  style: { display: 'block', width: '100%', height: '34px', marginTop: '6px', padding: '0 8px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', background: 'var(--dsw-alias-bg-base)', color: 'var(--dsw-alias-label-primary)', fontSize: '12px', fontFamily: 'inherit' },
-                }, [h('option', { key: 'blank', value: '' }, '—'), ...snapshot.prompt.options.map((option) => h('option', { key: option.id, value: option.id }, option.label || option.id))])
-              : h('input', {
-                  key: 'input', type: snapshot.prompt.kind === 'secret' ? 'password' : 'text', value: answer,
-                  placeholder: snapshot.prompt.placeholder || '', autoComplete: 'off', spellCheck: false,
-                  onChange: (event) => setAnswer(event.target.value),
-                  onKeyDown: (event) => { if (event.key === 'Enter') submitAnswer() },
-                  style: { display: 'block', width: '100%', height: '34px', boxSizing: 'border-box', marginTop: '6px', padding: '0 10px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', background: 'var(--dsw-alias-bg-base)', color: 'var(--dsw-alias-label-primary)', fontSize: '12px', fontFamily: 'inherit', outline: 'none' },
-                }),
-            h('div', { key: 'prompt-actions', style: { marginTop: '8px' } }, h('button', { type: 'button', onClick: submitAnswer, style: btn(true) }, t('oauth.continue'))),
-          ]))
-        }
-        activeChildren.push(h('div', { key: 'cancel-row', style: { marginTop: '10px' } }, h('button', {
-          type: 'button', disabled: snapshot.status === 'cancelling', onClick: cancelOAuth, style: btn(false),
-        }, snapshot.status === 'cancelling' ? t('oauth.cancelling') : t('oauth.cancel'))))
-        children.push(h('div', { key: 'active', style: { marginTop: '12px', padding: '12px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '10px', background: 'var(--dsw-alias-bg-base)' } }, activeChildren))
-      } else if (snapshot.status === 'authorized') {
-        children.push(h('div', { key: 'authorized', role: 'status', style: { marginTop: '12px', padding: '10px 12px', borderRadius: '10px', background: 'var(--dsw-alias-bg-layer-2)', fontSize: '12px', lineHeight: '1.7', color: 'var(--dsw-alias-state-success-primary)' } }, [
-          h('div', { key: 'ok', style: { fontWeight: 600 } }, t('oauth.success')),
-          h('div', { key: 'next', style: { marginTop: '4px', color: 'var(--dsw-alias-label-secondary)' } }, t('oauth.successNext', { provider: activeLabel(snapshot.provider) })),
-        ]))
-      } else if (snapshot.status === 'failed') {
-        children.push(h('div', { key: 'failed', role: 'alert', style: { marginTop: '12px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-state-error-primary)', overflowWrap: 'anywhere' } }, t('oauth.failed', { message: snapshot.error || 'unknown' })))
-      } else if (snapshot.status === 'cancelled') {
-        children.push(h('div', { key: 'cancelled', role: 'status', style: { marginTop: '12px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, t('oauth.cancelled')))
-      }
-      return h('div', { style: cardStyle }, children)
-    }
     function ThirdPartySetupPage(props) {
       const t = props && props.t
       const back = props && props.backToConversation
@@ -1378,20 +1179,226 @@ window.__ModuleLoader__.load({
       const [cookie, setCookie] = useState('')
       const [manualBusy, setManualBusy] = useState(false)
       const [manualNotice, setManualNotice] = useState(null)
-      const [gemini, setGemini] = useState({
-        loading: true, configured: false, masked: null, verified: false, models: [],
-        modelCount: 0, totalModelCount: 0, selectedModel: '', code: null, message: null, status: null, fetchedAt: 0,
-        quotaLimits: null, visibilitySupported: false, visibilityExplicit: false,
-        availableModels: [], visibleModels: [], visibilityError: null,
-      })
-      const [geminiChecked, setGeminiChecked] = useState([])
-      const [geminiNotice, setGeminiNotice] = useState(null)
-      const [geminiBusy, setGeminiBusy] = useState(false)
-      const [geminiRefreshing, setGeminiRefreshing] = useState(false)
       const [extraVisibility, setExtraVisibility] = useState(() => ({
         minimax: { loading: true, refreshing: false, busy: false, availableModels: [], visibleModels: [], visibilitySupported: false, checked: [], notice: null, error: null },
         qianfan: { loading: true, refreshing: false, busy: false, availableModels: [], visibleModels: [], visibilitySupported: false, checked: [], notice: null, error: null },
       }))
+
+      const [agModels, setAgModels] = useState({
+        loading: true, refreshing: false, busy: false, models: [], sources: {}, checked: [], saved: [], configured: null, effective: null,
+        cached: false, stale: false, fetchedAt: 0, error: null, notice: null,
+      })
+      const DEFAULT_AG_MODE = { mode: 'both', checkinEveryNSteps: 4, errorCheckinThreshold: 2, maxCheckinsPerTurn: 6, liveWatchErrorCheckin: false }
+      const [agMode, setAgMode] = useState({ loading: true, busy: false, saved: null, draft: { ...DEFAULT_AG_MODE }, error: null, notice: null })
+      const [agActivity, setAgActivity] = useState({ loading: true, refreshing: false, data: null, error: null })
+      const [agVizUnit, setAgVizUnit] = useState('steps')
+      const [agVizCategory, setAgVizCategory] = useState('all')
+      const [agVizSessionId, setAgVizSessionId] = useState('__all__')
+      const [onboarding, setOnboarding] = useState({ loading: true, running: false, data: null, notice: null, error: null })
+      const [copilotQuota, setCopilotQuota] = useState(null)
+      const [copilotError, setCopilotError] = useState(null)
+
+      const refreshOnboarding = async (probeModels = false) => {
+        setOnboarding((prev) => ({ ...prev, loading: !prev.data, error: null }))
+        try {
+          const response = await fetch(requestUrl(`${ONBOARDING_STATUS_PATH}${probeModels ? '?probeModels=1' : ''}`), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            setOnboarding((prev) => ({ ...prev, loading: false, data: body, error: null }))
+            return
+          }
+          setOnboarding((prev) => ({ ...prev, loading: false, error: (body && (body.message || body.code)) || `HTTP ${response.status}` }))
+        } catch (error) {
+          setOnboarding((prev) => ({ ...prev, loading: false, error: error && error.message ? error.message : String(error) }))
+        }
+      }
+
+      const runOnboarding = async () => {
+        if (onboarding.running) return
+        setOnboarding((prev) => ({ ...prev, running: true, notice: null, error: null }))
+        try {
+          const response = await fetch(requestUrl(ONBOARDING_RUN_PATH), { method: 'POST', credentials: 'same-origin', headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            setOnboarding({ loading: false, running: false, data: body, notice: null, error: null })
+            refreshAgModels()
+            refreshAgActivity(false)
+            return
+          }
+          setOnboarding((prev) => ({ ...prev, running: false, error: (body && (body.message || body.code)) || `HTTP ${response.status}` }))
+        } catch (error) {
+          setOnboarding((prev) => ({ ...prev, running: false, error: error && error.message ? error.message : String(error) }))
+        }
+      }
+
+      const triggerAgyLogin = async () => {
+        try {
+          const response = await fetch(requestUrl(ONBOARDING_AGY_LOGIN_PATH), { method: 'POST', credentials: 'same-origin', headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            setOnboarding((prev) => ({ ...prev, notice: { tone: 'ok', text: t('ob.loginOpened') } }))
+            return
+          }
+          setOnboarding((prev) => ({ ...prev, notice: { tone: 'error', text: t('ob.loginFailed', { message: (body && (body.message || body.code)) || `HTTP ${response.status}` }) } }))
+        } catch (error) {
+          setOnboarding((prev) => ({ ...prev, notice: { tone: 'error', text: t('ob.loginFailed', { message: error && error.message ? error.message : String(error) }) } }))
+        }
+      }
+
+      const refreshCopilotQuota = async () => {
+        try {
+          const response = await fetch(requestUrl(USAGE_PATHS.copilot), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            setCopilotQuota(body)
+            setCopilotError(null)
+            return
+          }
+          setCopilotQuota(null)
+          setCopilotError(body || { code: `HTTP_${response.status}` })
+        } catch (error) {
+          setCopilotQuota(null)
+          setCopilotError({ code: 'NETWORK', message: error && error.message ? error.message : String(error) })
+        }
+      }
+
+      const updateAgMode = (patch) => setAgMode((prev) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }))
+
+      const refreshAgMode = async () => {
+        updateAgMode({ loading: true, error: null })
+        try {
+          const response = await fetch(requestUrl(AG_MODE_PATH), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true && body.config) {
+            const cfg = { ...DEFAULT_AG_MODE, ...body.config }
+            updateAgMode({ loading: false, saved: cfg, draft: { ...cfg }, error: null })
+            return
+          }
+          const text = (body && (body.message || body.code)) || `HTTP ${response.status}`
+          updateAgMode({ loading: false, error: t('agMode.loadFailed', { message: text }) })
+        } catch (error) {
+          updateAgMode({ loading: false, error: t('agMode.loadFailed', { message: error && error.message ? error.message : String(error) }) })
+        }
+      }
+
+      const saveAgMode = async () => {
+        if (agMode.busy || agMode.loading) return
+        const payload = { ...agMode.draft }
+        updateAgMode({ busy: true, notice: null })
+        try {
+          const response = await fetch(requestUrl(AG_MODE_PATH), {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(payload),
+          })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true && body.config) {
+            const cfg = { ...DEFAULT_AG_MODE, ...body.config }
+            updateAgMode({
+              busy: false, saved: cfg, draft: { ...cfg }, error: null,
+              notice: { tone: 'ok', text: t('agMode.saved', { label: t(`agMode.option.${cfg.mode}.title`) }) },
+            })
+            refreshAgActivity(false)
+            return
+          }
+          const text = (body && (body.message || body.code)) || `HTTP ${response.status}`
+          updateAgMode({ busy: false, notice: { tone: 'error', text: t('agMode.saveFailed', { message: text }) } })
+        } catch (error) {
+          updateAgMode({ busy: false, notice: { tone: 'error', text: t('agMode.saveFailed', { message: error && error.message ? error.message : String(error) }) } })
+        }
+      }
+
+      const updateAgModels = (patch) => setAgModels((prev) => ({ ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }))
+
+      const agKey = (row) => (row && row.provider && row.id ? `${row.provider}/${row.id}` : '')
+
+      const refreshAgModels = async (force = false) => {
+        updateAgModels(force ? { refreshing: true, notice: null } : { loading: true, error: null, notice: null })
+        try {
+          const response = await fetch(requestUrl(`${AG_MODELS_PATH}${force ? '?refresh=1' : ''}`), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            const models = Array.isArray(body.models)
+              ? body.models.filter((row) => row && typeof row.provider === 'string' && typeof row.id === 'string')
+              : []
+            const saved = Array.isArray(body.selected) ? body.selected.filter((key) => typeof key === 'string') : []
+            updateAgModels({
+              loading: false, refreshing: false,
+              models, sources: body.sources && typeof body.sources === 'object' ? body.sources : {},
+              saved, checked: saved.slice(),
+              configured: body.configured || null, effective: body.effective || null,
+              cached: body.cached === true, stale: body.stale === true, fetchedAt: body.fetchedAt || 0,
+              error: body.message ? t('agModels.unavailable') : null,
+              notice: Array.isArray(body.errors) && body.errors.length > 0 && body.stale
+                ? { tone: 'warn', text: t('agModels.stale', { message: body.errors.slice(0, 3).join('; ') }) }
+                : null,
+            })
+            return
+          }
+          const text = (body && (body.message || body.code)) || `HTTP ${response.status}`
+          updateAgModels((prev) => prev.models.length > 0
+            ? { loading: false, refreshing: false, error: null, notice: { tone: 'error', text: t('agModels.loadFailed', { message: text }) } }
+            : { loading: false, refreshing: false, models: [], checked: [], saved: [], error: t('agModels.loadFailed', { message: text }), notice: null })
+        } catch (error) {
+          const text = error && error.message ? error.message : String(error)
+          updateAgModels((prev) => prev.models.length > 0
+            ? { loading: false, refreshing: false, error: null, notice: { tone: 'error', text: t('agModels.loadFailed', { message: text }) } }
+            : { loading: false, refreshing: false, models: [], checked: [], saved: [], error: t('agModels.loadFailed', { message: text }), notice: null })
+        }
+      }
+
+      const saveAgModels = async () => {
+        const current = agModels
+        if (current.busy || current.refreshing) return
+        const selected = current.checked.slice()
+        updateAgModels({ busy: true, notice: null })
+        try {
+          const response = await fetch(requestUrl(AG_MODELS_PATH), {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ models: selected }),
+          })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            const saved = Array.isArray(body.selected) ? body.selected.filter((key) => typeof key === 'string') : selected
+            updateAgModels({
+              busy: false,
+              saved, checked: saved.slice(),
+              models: Array.isArray(body.models) && body.models.length > 0 ? body.models : current.models,
+              sources: body.sources && typeof body.sources === 'object' ? body.sources : current.sources,
+              configured: body.configured || current.configured, effective: body.effective || current.effective,
+              error: null,
+              notice: { tone: 'ok', text: saved.length === 0 ? t('agModels.savedUnlimited') : t('agModels.saved', { count: saved.length }) },
+            })
+            return
+          }
+          const text = (body && (body.message || body.code)) || `HTTP ${response.status}`
+          updateAgModels({ busy: false, notice: { tone: 'error', text: t('agModels.saveFailed', { message: text }) } })
+        } catch (error) {
+          updateAgModels({ busy: false, notice: { tone: 'error', text: t('agModels.saveFailed', { message: error && error.message ? error.message : String(error) }) } })
+        }
+      }
+
+      const refreshAgActivity = async (manual = false) => {
+        setAgActivity((prev) => ({ ...prev, refreshing: true, error: null }))
+        try {
+          const response = await fetch(requestUrl(`${AG_ACTIVITY_PATH}?limit=30${manual ? '&refresh=1' : ''}`), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+          const body = await response.json().catch(() => null)
+          if (response.ok && body && body.ok === true) {
+            setAgActivity({ loading: false, refreshing: false, data: body, error: null })
+            return
+          }
+          const text = (body && (body.message || body.code)) || `HTTP ${response.status}`
+          setAgActivity((prev) => ({ ...prev, loading: false, refreshing: false, error: text }))
+        } catch (error) {
+          const text = error && error.message ? error.message : String(error)
+          setAgActivity((prev) => ({ ...prev, loading: false, refreshing: false, error: text }))
+        }
+      }
+
+      useEffect(() => {
+        refreshAgActivity(false)
+      }, [])
 
       const updateExtraVisibility = (provider, patch) => {
         setExtraVisibility((prev) => {
@@ -1448,45 +1455,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const refreshGemini = async (force) => {
-        setGeminiRefreshing(true)
-        setGemini((prev) => ({ ...prev, loading: true, code: null, message: null, status: null }))
-        try {
-          const response = await fetch(requestUrl(GEMINI_STATUS_PATH + (force === true ? '?refresh=1' : '')), { credentials: 'same-origin', headers: { accept: 'application/json' } })
-          const body = await response.json().catch(() => null)
-          if (response.ok && body && body.ok === true) {
-            const visible = Array.isArray(body.visibleModels)
-              ? body.visibleModels.filter((id) => typeof id === 'string')
-              : []
-            setGemini({
-              loading: false,
-              availableModels: Array.isArray(body.availableModels) ? body.availableModels : [],
-              visibleModels: visible,
-              ...body,
-            })
-            setGeminiChecked(visible)
-          } else {
-            setGemini((prev) => ({
-              ...prev,
-              loading: false,
-              verified: false,
-              code: (body && body.code) || `HTTP_${response.status}`,
-              message: (body && body.message) || '',
-              status: (body && body.status) || response.status,
-            }))
-          }
-        } catch (error) {
-          setGemini((prev) => ({
-            ...prev,
-            loading: false,
-            verified: false,
-            code: 'NETWORK',
-            message: error && error.message ? error.message : String(error),
-          }))
-        } finally {
-          setGeminiRefreshing(false)
-        }
-      }
 
       const refreshExtraVisibility = async (provider, force = false) => {
         const label = provider === 'minimax' ? t('provider.minimax') : t('provider.qianfan')
@@ -1568,12 +1536,15 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         let cancelled = false
+        refreshOnboarding(false)
         refreshCredentials()
         refreshMiniQuota()
         refreshQianfanQuota()
-        refreshGemini()
+        refreshCopilotQuota()
         refreshExtraVisibility('minimax')
         refreshExtraVisibility('qianfan')
+        refreshAgMode()
+        refreshAgModels()
         ;(async () => {
           try {
             const response = await fetch(requestUrl('/plugins/minimax-quota/qianfan-login/status'), { credentials: 'same-origin', headers: { accept: 'application/json' } })
@@ -1648,6 +1619,7 @@ window.__ModuleLoader__.load({
           }
           window.dispatchEvent(new Event(REFRESH_EVENT))
           refreshCredentials()
+          refreshOnboarding(false)
           if (provider === 'minimax') refreshMiniQuota()
           else refreshQianfanQuota()
         } catch (error) {
@@ -1660,50 +1632,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      async function saveGeminiVisibleModels() {
-        const models = geminiChecked.slice()
-        if (models.length === 0) {
-          setGeminiNotice({ tone: 'error', text: t('gemini.noneSelected') })
-          return
-        }
-        setGeminiBusy(true)
-        setGeminiNotice(null)
-        try {
-          const response = await fetch(requestUrl(GEMINI_VISIBLE_MODELS_PATH), {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ models }),
-          })
-          const body = await response.json().catch(() => null)
-          if (!response.ok || !body || body.ok !== true) {
-            setGeminiNotice({
-              tone: 'error',
-              text: geminiVisibilityErrorText(body || { code: `HTTP_${response.status}`, status: response.status }, t),
-            })
-            return
-          }
-          const visible = Array.isArray(body.visibleModels)
-            ? body.visibleModels.filter((id) => typeof id === 'string')
-            : models
-          setGemini((prev) => ({
-            ...prev,
-            visibleModels: visible,
-            availableModels: Array.isArray(body.availableModels) ? body.availableModels : prev.availableModels,
-            visibilitySupported: true,
-            visibilityExplicit: true,
-          }))
-          setGeminiChecked(visible)
-          setGeminiNotice({ tone: 'ok', text: t('gemini.saved', { count: visible.length }) })
-        } catch (error) {
-          setGeminiNotice({
-            tone: 'error',
-            text: t('gemini.saveFailed', { message: error && error.message ? error.message : String(error) }),
-          })
-        } finally {
-          setGeminiBusy(false)
-        }
-      }
 
       async function clearKey(provider) {
         setBusy('clear:' + provider)
@@ -1726,6 +1654,7 @@ window.__ModuleLoader__.load({
           setNotice((prev) => ({ ...prev, [provider]: { tone: 'info', text: t('setup.cleared') } }))
           window.dispatchEvent(new Event(REFRESH_EVENT))
           refreshCredentials()
+          refreshOnboarding(false)
           if (provider === 'minimax') refreshMiniQuota()
           else refreshQianfanQuota()
         } catch (error) {
@@ -1948,7 +1877,7 @@ window.__ModuleLoader__.load({
           h('div', { key: 'model-heading', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-secondary)' } }, [
             h('span', { key: 'label' }, t('modelVisibility.label', { provider: label })),
             vis.visibilitySupported && available.length > 0
-              ? h('span', { key: 'checked-count', style: { fontSize: '11px', fontWeight: 400 } }, t('gemini.checkedCount', { count: checked.length, total: available.length }))
+              ? h('span', { key: 'checked-count', style: { fontSize: '11px', fontWeight: 400 } }, t('modelVisibility.checkedCount', { count: checked.length, total: available.length }))
               : null,
           ]),
         ]
@@ -2003,10 +1932,10 @@ window.__ModuleLoader__.load({
             }, vis.busy ? t('modelVisibility.saving') : t('modelVisibility.save')),
             h('button', {
               key: 'select-all', type: 'button', disabled: selectAllDisabled, onClick: selectAll, style: buttonStyle(selectAllDisabled),
-            }, t('gemini.selectAll')),
+            }, t('modelVisibility.selectAll')),
             h('button', {
               key: 'reset', type: 'button', disabled: resetDisabled, onClick: resetChecked, style: buttonStyle(resetDisabled),
-            }, t('gemini.resetChecked')),
+            }, t('modelVisibility.resetChecked')),
             refreshButton('refresh'),
           ]))
           nodes.push(h('div', { key: 'saved', style: { marginTop: '8px', fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } },
@@ -2018,29 +1947,135 @@ window.__ModuleLoader__.load({
         return h('div', { key: `model-visibility-${provider}`, style: { marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--dsw-alias-border-l1)' } }, nodes)
       }
 
+      const focusSubscriptionKey = () => {
+        const targetTab = (cred.minimax && cred.minimax.configured) ? 'qianfan' : 'minimax'
+        setActive(targetTab)
+        setTimeout(() => {
+          const el = globalThis.document && globalThis.document.getElementById(targetTab === 'minimax' ? 'setup-minimax-key' : 'setup-qianfan-key')
+          if (el) {
+            try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }) } catch {}
+            try { el.focus() } catch {}
+          }
+        }, 60)
+      }
+
+      const onboardingSection = (() => {
+        const ob = onboarding
+        const data = ob.data
+        const done = data ? (data.completedCount || 0) : 0
+        const total = data ? (data.totalCount || 5) : 5
+        const pct = data ? (data.progressPct || 0) : 0
+        const allReady = Boolean(data && data.allReady)
+        const blocking = data && Array.isArray(data.steps) ? data.steps.find((s) => s.id === data.blockingStepId) : null
+        const mainBtnLabel = ob.running
+          ? t('ob.btn.running')
+          : (allReady ? t('ob.btn.recheck') : (data && blocking && blocking.status === 'action_required' ? t('ob.btn.resume') : t('ob.btn.run')))
+        const barColor = allReady ? 'var(--dsw-alias-state-success-primary, #10b981)' : 'var(--dsw-alias-brand-primary, #3b82f6)'
+        const cardNodes = [
+          h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' } }, [
+            h('div', { key: 'tw', style: { minWidth: 0, flex: '1 1 260px' } }, [
+              h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, t('ob.title')),
+              h('div', { key: 'sub', style: { marginTop: '3px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, t('ob.subtitle')),
+            ]),
+            h('button', {
+              key: 'run', type: 'button', disabled: ob.running, onClick: runOnboarding,
+              style: { ...primaryBtn, height: '36px', padding: '0 16px', opacity: ob.running ? 0.65 : 1, cursor: ob.running ? 'default' : 'pointer', flex: 'none' },
+            }, mainBtnLabel),
+          ]),
+          h('div', { key: 'prog-wrap', style: { marginTop: '12px' } }, [
+            h('div', { key: 'prog-row', style: { display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: 'var(--dsw-alias-label-secondary)', marginBottom: '4px' } }, [
+              h('span', { key: 'lbl' }, t('ob.progress', { done, total, pct })),
+              allReady ? h('span', { key: 'ok', style: { color: 'var(--dsw-alias-state-success-primary, #10b981)', fontWeight: 600 } }, '✓ 5 / 5 就绪') : null,
+            ]),
+            h('div', { key: 'track', style: { height: '8px', borderRadius: '999px', overflow: 'hidden', background: 'var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.2))' } }, [
+              h('div', { key: 'fill', style: { height: '100%', width: `${ob.running ? Math.max(20, pct) : pct}%`, background: barColor, borderRadius: '999px', transition: 'width 0.25s ease' } }),
+            ]),
+          ]),
+        ]
+
+        const nowText = ob.running ? t('ob.runningNow') : (data ? data.currentWhat : '')
+        const nextText = ob.running ? t('ob.runningNext') : (data ? data.nextTodo : '')
+        if (nowText || nextText) {
+          const actionButtons = []
+          if (!ob.running && blocking) {
+            if (blocking.actionType === 'open_download' && blocking.actionUrl) {
+              actionButtons.push(h('a', {
+                key: 'dl', href: blocking.actionUrl, target: '_blank', rel: 'noopener noreferrer',
+                style: { ...secondaryBtn, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' },
+              }, t('ob.btn.download')))
+            } else if (blocking.actionType === 'agy_login') {
+              actionButtons.push(h('button', { key: 'login', type: 'button', onClick: triggerAgyLogin, style: secondaryBtn }, t('ob.btn.agyLogin')))
+            } else if (blocking.actionType === 'focus_key') {
+              actionButtons.push(h('button', { key: 'fk', type: 'button', onClick: focusSubscriptionKey, style: secondaryBtn }, t('ob.btn.focusKey')))
+            }
+          }
+          cardNodes.push(h('div', {
+            key: 'guidance',
+            style: {
+              marginTop: '10px', padding: '10px 12px', borderRadius: '10px',
+              background: allReady ? 'color-mix(in srgb, var(--dsw-alias-state-success-primary, #10b981) 10%, var(--dsw-alias-bg-layer-2))' : 'var(--dsw-alias-bg-layer-2)',
+              borderLeft: `3px solid ${barColor}`,
+              fontSize: '12px', lineHeight: '1.65',
+            },
+          }, [
+            nowText ? h('div', { key: 'now', style: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600 } }, `${t('ob.nowLabel')}：${nowText}`) : null,
+            nextText ? h('div', { key: 'next', style: { marginTop: '3px', color: 'var(--dsw-alias-label-secondary)' } }, `${t('ob.nextLabel')}：${nextText}`) : null,
+            actionButtons.length > 0 ? h('div', { key: 'acts', style: { display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' } }, actionButtons) : null,
+          ]))
+        }
+
+        if (ob.error) cardNodes.push(h('div', { key: 'err', role: 'status', style: noticeStyle('error') }, ob.error))
+        if (ob.notice) cardNodes.push(h('div', { key: 'ntc', role: 'status', style: noticeStyle(ob.notice.tone) }, ob.notice.text))
+        if (data && Array.isArray(data.appliedActions) && data.appliedActions.length > 0) {
+          cardNodes.push(h('div', { key: 'applied', style: { marginTop: '8px', fontSize: '11.5px', color: 'var(--dsw-alias-state-success-primary, #10b981)', lineHeight: '1.6' } }, `${t('ob.appliedTitle')}${data.appliedActions.join(' · ')}`))
+        }
+
+        if (data && Array.isArray(data.steps)) {
+          const stepRows = data.steps.map((s) => {
+            const color = s.status === 'done'
+              ? 'var(--dsw-alias-state-success-primary, #10b981)'
+              : s.status === 'action_required'
+                ? 'var(--dsw-alias-state-warn-primary, #f59e0b)'
+                : 'var(--dsw-alias-label-secondary)'
+            const badgeText = s.status === 'done' ? t('ob.stepDone') : s.status === 'action_required' ? t('ob.stepAction') : t('ob.stepPending')
+            return h('div', { key: s.id, style: { display: 'flex', alignItems: 'baseline', gap: '8px', padding: '5px 0', borderBottom: '1px solid var(--dsw-alias-border-l1)', fontSize: '12px' } }, [
+              h('span', { key: 'ic', style: { color, fontWeight: 700, width: '16px', flex: 'none' } }, s.status === 'done' ? '✓' : String(s.index)),
+              h('span', { key: 'tt', style: { fontWeight: 600, color: 'var(--dsw-alias-label-primary)', flex: 'none' } }, s.title),
+              h('span', { key: 'sm', style: { color: 'var(--dsw-alias-label-secondary)', flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' } }, s.summary),
+              h('span', { key: 'bg', style: { color, fontSize: '11px', flex: 'none' } }, badgeText),
+            ])
+          })
+          cardNodes.push(h('details', { key: 'steps', open: !allReady, style: { marginTop: '10px' } }, [
+            h('summary', { key: 'sum', style: { fontSize: '11.5px', cursor: 'pointer', color: 'var(--dsw-alias-label-secondary)' } }, t('ob.detailsToggle', { done, total })),
+            h('div', { key: 'list', style: { marginTop: '6px' } }, stepRows),
+          ]))
+        }
+
+        return h('div', { key: 'onboarding-section', style: { ...cardStyle, marginTop: '14px' } }, cardNodes)
+      })()
+
       const minimaxCard = h('div', { style: cardStyle }, [
-        h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600 } }, 'MiniMax'),
-        h('div', { key: 'desc', style: { marginTop: '4px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, t('setup.minimax.description')),
-        h('div', { key: 'status', style: { marginTop: '10px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, credentialStatusText(cred.minimax)),
-        h('label', { key: 'label', htmlFor: 'setup-minimax-key', style: labelStyle }, t('setup.minimax.keyLabel')),
-        h('input', {
-          key: 'key',
-          id: 'setup-minimax-key',
-          type: 'password',
-          value: miniKey,
-          autoComplete: 'off',
-          spellCheck: false,
-          placeholder: t('setup.minimax.keyPlaceholder'),
-          onChange: (event) => setMiniKey(event.target.value),
-          style: inputStyle,
-        }),
-        h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
-          h('button', { key: 'save', type: 'button', disabled: busy !== null, onClick: () => saveKey('minimax'), style: primaryBtn }, busy === 'minimax' ? t('setup.saving') : t('setup.save')),
-          h('button', { key: 'clear', type: 'button', disabled: busy !== null, onClick: () => clearKey('minimax'), style: secondaryBtn }, busy === 'clear:minimax' ? t('setup.clearing') : t('setup.clear')),
-          h('a', { key: 'get', href: 'https://platform.minimax.cn/console/plan', target: '_blank', rel: 'noopener noreferrer', style: linkStyle }, t('setup.minimax.getKey')),
+        h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } }, [
+          h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600 } }, 'MiniMax'),
+          h('div', { key: 'status', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, credentialStatusText(cred.minimax)),
+        ]),
+        h('div', { key: 'key-row', style: { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' } }, [
+          h('input', {
+            key: 'key',
+            id: 'setup-minimax-key',
+            type: 'password',
+            value: miniKey,
+            autoComplete: 'off',
+            spellCheck: false,
+            placeholder: t('setup.minimax.keyPlaceholder'),
+            onChange: (event) => setMiniKey(event.target.value),
+            style: { ...inputStyle, flex: '1 1 240px', width: 'auto', marginTop: 0 },
+          }),
+          h('button', { key: 'save', type: 'button', disabled: busy !== null, onClick: () => saveKey('minimax'), style: primaryBtn }, busy === 'minimax' ? t('setup.saving') : t('ob.saveAndConnect')),
+          cred.minimax && cred.minimax.configured ? h('button', { key: 'clear', type: 'button', disabled: busy !== null, onClick: () => clearKey('minimax'), style: secondaryBtn }, busy === 'clear:minimax' ? t('setup.clearing') : t('setup.clear')) : null,
+          h('a', { key: 'get', href: 'https://platform.minimax.cn/console/plan', target: '_blank', rel: 'noopener noreferrer', style: linkStyle }, `${t('setup.minimax.getKey')} ↗`),
         ]),
         notice.minimax ? h('div', { key: 'notice', role: 'status', style: noticeStyle(notice.minimax.tone) }, notice.minimax.text) : null,
-        modelVisibilitySection('minimax', t('provider.minimax')),
         h('div', { key: 'quota-title', style: sectionTitleStyle }, t('setup.quotaTitle.minimax')),
         miniQuota
           ? h('div', { key: 'quota' }, [
@@ -2051,6 +2086,10 @@ window.__ModuleLoader__.load({
               miniQuotaError
                 ? (miniQuotaError.code === 'MISSING_CREDENTIAL' ? t('setup.quotaNotAvailable') : errorText(miniQuotaError, t))
                 : t('pill.loading')),
+        h('details', { key: 'mv-wrap', style: { marginTop: '12px' } }, [
+          h('summary', { key: 'sum', style: { fontSize: '12px', cursor: 'pointer', color: 'var(--dsw-alias-label-secondary)' } }, t('ob.modelFilterToggle', { provider: t('provider.minimax') })),
+          modelVisibilitySection('minimax', t('provider.minimax')),
+        ]),
       ])
 
       const activeLogin = ['launching', 'waiting', 'saving'].includes(login.state)
@@ -2063,64 +2102,40 @@ window.__ModuleLoader__.load({
             : (cred.qianfanCookie && cred.qianfanCookie.configured ? t('login.relogin') : t('login.oneClick'))
 
       const qianfanCard = h('div', { style: cardStyle }, [
-        h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600 } }, '百度千帆 Token Plan'),
-        h('div', { key: 'desc', style: { marginTop: '4px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, t('setup.qianfan.description')),
-        h('div', { key: 'status', style: { marginTop: '10px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, credentialStatusText(cred.qianfan)),
-        h('label', { key: 'label', htmlFor: 'setup-qianfan-key', style: labelStyle }, t('setup.qianfan.keyLabel')),
-        h('input', {
-          key: 'key',
-          id: 'setup-qianfan-key',
-          type: 'password',
-          value: qianfanKey,
-          autoComplete: 'off',
-          spellCheck: false,
-          placeholder: t('setup.qianfan.keyPlaceholder'),
-          onChange: (event) => setQianfanKey(event.target.value),
-          style: inputStyle,
-        }),
-        h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
-          h('button', { key: 'save', type: 'button', disabled: busy !== null, onClick: () => saveKey('qianfan'), style: primaryBtn }, busy === 'qianfan' ? t('setup.saving') : t('setup.save')),
-          h('button', { key: 'clear', type: 'button', disabled: busy !== null, onClick: () => clearKey('qianfan'), style: secondaryBtn }, busy === 'clear:qianfan' ? t('setup.clearing') : t('setup.clear')),
-          h('a', { key: 'get', href: 'https://console.bce.baidu.com/qianfan/resource/token-plan', target: '_blank', rel: 'noopener noreferrer', style: linkStyle }, t('setup.qianfan.getKey')),
+        h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } }, [
+          h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600 } }, '百度千帆 Token Plan'),
+          h('div', { key: 'status', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, credentialStatusText(cred.qianfan)),
+        ]),
+        h('div', { key: 'key-row', style: { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' } }, [
+          h('input', {
+            key: 'key',
+            id: 'setup-qianfan-key',
+            type: 'password',
+            value: qianfanKey,
+            autoComplete: 'off',
+            spellCheck: false,
+            placeholder: t('setup.qianfan.keyPlaceholder'),
+            onChange: (event) => setQianfanKey(event.target.value),
+            style: { ...inputStyle, flex: '1 1 240px', width: 'auto', marginTop: 0 },
+          }),
+          h('button', { key: 'save', type: 'button', disabled: busy !== null, onClick: () => saveKey('qianfan'), style: primaryBtn }, busy === 'qianfan' ? t('setup.saving') : t('ob.saveAndConnect')),
+          cred.qianfan && cred.qianfan.configured ? h('button', { key: 'clear', type: 'button', disabled: busy !== null, onClick: () => clearKey('qianfan'), style: secondaryBtn }, busy === 'clear:qianfan' ? t('setup.clearing') : t('setup.clear')) : null,
+          h('a', { key: 'get', href: 'https://console.bce.baidu.com/qianfan/resource/token-plan', target: '_blank', rel: 'noopener noreferrer', style: linkStyle }, `${t('setup.qianfan.getKey')} ↗`),
         ]),
         notice.qianfan ? h('div', { key: 'notice', role: 'status', style: noticeStyle(notice.qianfan.tone) }, notice.qianfan.text) : null,
-        modelVisibilitySection('qianfan', t('provider.qianfan')),
-        h('div', { key: 'cookie-title', style: sectionTitleStyle }, t('setup.qianfan.cookieSection')),
-        h('div', { key: 'cookie-status', style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } },
-          cred.qianfanCookie && cred.qianfanCookie.configured ? t('setup.qianfan.cookieConfigured') : t('setup.qianfan.cookieNotConfigured')),
-        h('div', { key: 'login-actions', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
-          h('button', {
-            key: 'go',
-            type: 'button',
-            disabled: activeLogin,
-            onClick: startLogin,
-            style: {
-              height: '34px',
-              padding: '0 14px',
-              border: '1px solid var(--dsw-alias-brand-primary)',
-              borderRadius: '8px',
-              background: 'transparent',
-              color: 'var(--dsw-alias-brand-primary)',
-              fontSize: '12px',
-              fontWeight: 600,
-              fontFamily: 'inherit',
-              cursor: activeLogin ? 'default' : 'pointer',
-              opacity: activeLogin ? 0.65 : 1,
-            },
-          }, loginLabel),
-          activeLogin ? h('button', {
-            key: 'cancel',
-            type: 'button',
-            onClick: cancelLogin,
-            style: {
-              height: '34px', padding: '0 12px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px',
-              background: 'transparent', color: 'var(--dsw-alias-label-secondary)', fontSize: '12px', fontFamily: 'inherit', cursor: 'pointer',
-            },
-          }, t('login.cancel')) : null,
+        h('div', { key: 'cookie-row', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--dsw-alias-border-l1)' } }, [
+          h('span', { key: 'cs', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } },
+            `${t('setup.qianfan.cookieSection')}：${cred.qianfanCookie && cred.qianfanCookie.configured ? t('setup.qianfan.cookieConfigured') : t('setup.qianfan.cookieNotConfigured')}`),
+          h('div', { key: 'la', style: { display: 'flex', alignItems: 'center', gap: '8px' } }, [
+            h('button', {
+              key: 'go', type: 'button', disabled: activeLogin, onClick: startLogin,
+              style: { ...secondaryBtn, borderColor: 'var(--dsw-alias-brand-primary)', color: 'var(--dsw-alias-brand-primary)', opacity: activeLogin ? 0.65 : 1 },
+            }, loginLabel),
+            activeLogin ? h('button', { key: 'cancel', type: 'button', onClick: cancelLogin, style: secondaryBtn }, t('login.cancel')) : null,
+          ]),
         ]),
         activeLogin ? h('div', {
-          key: 'waiting',
-          role: 'status',
+          key: 'waiting', role: 'status',
           style: { marginTop: '10px', padding: '10px 12px', borderRadius: '10px', background: 'var(--dsw-alias-bg-layer-2)', fontSize: '12px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' },
         }, t('login.waitingHint')) : null,
         login.state === 'saved' ? h('div', { key: 'saved', role: 'status', style: noticeStyle('ok') }, t('login.success'))
@@ -2131,6 +2146,10 @@ window.__ModuleLoader__.load({
         qfQuota
           ? h('div', { key: 'quota', style: { marginTop: '4px' } }, h(QianfanPlanBody, { data: qfQuota, t }))
           : (qfQuotaNotice ? h('div', { key: 'quota-notice', role: 'status', style: noticeStyle(qfQuotaNotice.tone) }, qfQuotaNotice.text) : null),
+        h('details', { key: 'mv-wrap', style: { marginTop: '12px' } }, [
+          h('summary', { key: 'sum', style: { fontSize: '12px', cursor: 'pointer', color: 'var(--dsw-alias-label-secondary)' } }, t('ob.modelFilterToggle', { provider: t('provider.qianfan') })),
+          modelVisibilitySection('qianfan', t('provider.qianfan')),
+        ]),
         h('details', { key: 'advanced', style: { marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--dsw-alias-border-l1)' } }, [
           h('summary', { key: 'summary', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)', cursor: 'pointer' } }, t('login.advanced')),
           h('div', { key: 'manual', style: { marginTop: '10px' } }, [
@@ -2161,214 +2180,650 @@ window.__ModuleLoader__.load({
         h('div', { key: 'hint', style: { marginTop: '12px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('login.hint')),
       ])
 
-      const geminiModels = Array.isArray(gemini.models) ? gemini.models : []
-      const geminiAvailable = Array.isArray(gemini.availableModels)
-        ? gemini.availableModels.filter((item) => item && typeof item.id === 'string')
-        : []
-      const geminiAvailableIds = geminiAvailable.map((item) => item.id)
-      const geminiSavedVisible = Array.isArray(gemini.visibleModels)
-        ? gemini.visibleModels.filter((id) => typeof id === 'string')
-        : []
-      const geminiSavedSet = new Set(geminiSavedVisible)
-      const geminiCheckedSet = new Set(geminiChecked)
-      const geminiDirty = geminiChecked.length !== geminiSavedVisible.length
-        || geminiChecked.some((id) => !geminiSavedSet.has(id))
-      const geminiVisibilityDisabled = gemini.loading || geminiBusy || geminiRefreshing
-        || !gemini.visibilitySupported || geminiAvailable.length === 0
-      const geminiAllChecked = geminiAvailable.length > 0 && geminiAvailableIds.every((id) => geminiCheckedSet.has(id))
-      const geminiSaveDisabled = geminiVisibilityDisabled || !geminiDirty || geminiChecked.length === 0
-      const geminiSelectAllDisabled = geminiVisibilityDisabled || geminiAllChecked
-      const geminiResetDisabled = geminiVisibilityDisabled || !geminiDirty
-      const toggleGeminiChecked = (id, checked) => {
-        setGeminiNotice(null)
-        setGeminiChecked((prev) => {
-          const next = new Set(checked ? [...prev, id] : prev.filter((item) => item !== id))
-          return geminiAvailableIds.filter((candidate) => next.has(candidate))
-        })
-      }
-      const selectAllGemini = () => {
-        setGeminiNotice(null)
-        setGeminiChecked(geminiAvailableIds.slice())
-      }
-      const resetGeminiChecked = () => {
-        setGeminiNotice(null)
-        setGeminiChecked(geminiSavedVisible.slice())
-      }
-      const geminiQuota = gemini.quotaLimits && typeof gemini.quotaLimits === 'object' ? gemini.quotaLimits : null
-      const geminiQuotaNodes = [
-        h('div', { key: 'quota-title', style: sectionTitleStyle }, t('gemini.quotaTitle')),
-      ]
-      if (!geminiQuota) {
-        if (gemini.loading || geminiRefreshing) {
-          geminiQuotaNodes.push(h('div', {
-            key: 'quota-loading', role: 'status',
-            style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' },
-          }, t('gemini.quotaLoading')))
+
+      const agModeSection = (() => {
+        const m = agMode
+        const draft = m.draft || DEFAULT_AG_MODE
+        const saved = m.saved
+        const disabled = m.loading === true || m.busy === true
+        const unchanged = Boolean(saved)
+          && saved.mode === draft.mode
+          && saved.checkinEveryNSteps === draft.checkinEveryNSteps
+          && saved.errorCheckinThreshold === draft.errorCheckinThreshold
+          && saved.maxCheckinsPerTurn === draft.maxCheckinsPerTurn
+          && Boolean(saved.liveWatchErrorCheckin) === Boolean(draft.liveWatchErrorCheckin)
+        const saveDisabled = disabled || unchanged
+        const modeOptions = ['both', 'auto_checkin', 'live_watch']
+        const selectStyle = {
+          height: '28px', padding: '0 8px', borderRadius: '6px',
+          border: '1px solid var(--dsw-alias-border-l1)',
+          background: 'var(--dsw-alias-bg-layer-2)',
+          color: 'var(--dsw-alias-label-primary)',
+          fontSize: '12px', fontFamily: 'inherit',
         }
-      } else if (geminiQuota.ok !== true) {
-        geminiQuotaNodes.push(h('div', { key: 'quota-error', role: 'status', style: noticeStyle('error') }, geminiQuotaErrorText(geminiQuota, t)))
-      } else {
-        const freeTierRows = Array.isArray(geminiQuota.freeTier)
-          ? geminiQuota.freeTier.filter((row) => row && typeof row.model === 'string')
-          : []
-        const quotaModel = gemini.selectedModel || ''
-        const matchedQuota = freeTierRows.find((row) => geminiQuotaModelMatch(quotaModel, row.model)) || null
-        geminiQuotaNodes.push(h('div', {
-          key: 'quota-source',
-          style: { marginTop: '8px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' },
-        }, t('gemini.quotaSource', { project: geminiQuota.projectId || '—' })))
-        if (matchedQuota) {
-          if (matchedQuota.model !== quotaModel) {
-            geminiQuotaNodes.push(h('div', {
-              key: 'quota-matched',
-              style: { marginTop: '6px', fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' },
-            }, t('gemini.quotaMatched', { model: matchedQuota.model })))
-          }
-          geminiQuotaNodes.push(h('div', {
-            key: 'quota-metrics',
-            style: { display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' },
-          }, geminiQuotaMetricItems(matchedQuota, t).map((item) => h('div', {
-            key: item.key,
-            style: {
-              minWidth: '124px', padding: '8px 10px', boxSizing: 'border-box', borderRadius: '10px',
-              border: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-bg-layer-2)',
-            },
-          }, [
-            h('div', { key: 'label', style: { fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } }, `${item.label} · ${item.unit}`),
-            h('div', { key: 'value', style: { marginTop: '2px', fontSize: '15px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, item.value),
-          ]))))
+        const nodes = [
+          h('div', { key: 'heading', style: { fontSize: '15px', fontWeight: 600 } }, t('agMode.label')),
+          h('div', { key: 'desc', style: { marginTop: '4px', fontSize: '12px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('agMode.hint')),
+        ]
+        if (m.loading) {
+          nodes.push(h('div', { key: 'loading', style: { marginTop: '10px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agMode.loading')))
         } else {
-          if (quotaModel) {
-            geminiQuotaNodes.push(h('div', {
-              key: 'quota-alias',
-              style: { marginTop: '6px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' },
-            }, t('gemini.quotaAlias', { model: quotaModel })))
-          }
-          const matchedAvailable = freeTierRows
-            .filter((row) => geminiModels.some((item) => geminiQuotaModelMatch(item.id, row.model)))
-            .slice()
-            .sort((a, b) => a.model.localeCompare(b.model))
-          if (matchedAvailable.length === 0) {
-            geminiQuotaNodes.push(h('div', {
-              key: 'quota-nomatch',
-              style: { marginTop: '8px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' },
-            }, t('gemini.quotaNoMatch')))
-          } else {
-            geminiQuotaNodes.push(h('div', {
-              key: 'quota-list',
-              style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' },
-            }, matchedAvailable.map((row) => h('div', {
-              key: row.model,
+          if (m.error) nodes.push(h('div', { key: 'error', role: 'status', style: noticeStyle('warn') }, m.error))
+          nodes.push(h('div', { key: 'options', role: 'radiogroup', 'aria-label': t('agMode.label'), style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' } }, modeOptions.map((opt) => {
+            const active = draft.mode === opt
+            return h('label', {
+              key: opt,
               style: {
-                display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '2px 12px',
-                padding: '6px 8px', borderRadius: '8px', background: 'var(--dsw-alias-bg-layer-2)',
-                fontSize: '11px', lineHeight: '1.7',
+                display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '12px 14px', boxSizing: 'border-box',
+                border: active ? '1px solid var(--dsw-alias-state-info-primary, #3b82f6)' : '1px solid var(--dsw-alias-border-l1)',
+                borderRadius: '10px',
+                background: active ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+                cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.65 : 1,
               },
             }, [
-              h('span', { key: 'model', style: { fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', color: 'var(--dsw-alias-label-primary)' } }, row.model),
-              h('span', { key: 'limits', style: { color: 'var(--dsw-alias-label-secondary)' } }, geminiQuotaSummaryText(row, t)),
-            ]))))
+              h('input', {
+                key: 'radio', type: 'radio', name: 'ag-commander-mode', value: opt, checked: active, disabled,
+                onChange: () => updateAgMode((prev) => ({ draft: { ...prev.draft, mode: opt }, notice: null })),
+                style: { flex: '0 0 auto', margin: '3px 0 0', cursor: disabled ? 'default' : 'pointer' },
+              }),
+              h('span', { key: 'body', style: { display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 } }, [
+                h('span', { key: 'title', style: { fontSize: '13px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, t(`agMode.option.${opt}.title`)),
+                h('span', { key: 'desc', style: { fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, t(`agMode.option.${opt}.desc`)),
+              ]),
+            ])
+          })))
+          const showStepParams = draft.mode === 'auto_checkin' || draft.mode === 'both'
+          const paramItems = []
+          if (showStepParams) {
+            paramItems.push(h('label', { key: 'steps', style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, [
+              h('span', { key: 'lbl' }, t('agMode.stepsLabel')),
+              h('select', {
+                key: 'sel', value: String(draft.checkinEveryNSteps), disabled, style: selectStyle,
+                onChange: (e) => updateAgMode((prev) => ({ draft: { ...prev.draft, checkinEveryNSteps: Number(e.target.value) || 4 }, notice: null })),
+              }, [2, 4, 6, 8, 10].map((n) => h('option', { key: n, value: String(n) }, t('agMode.stepsUnit', { n })))),
+            ]))
+            paramItems.push(h('label', { key: 'errors', style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, [
+              h('span', { key: 'lbl' }, t('agMode.errorsLabel')),
+              h('select', {
+                key: 'sel', value: String(draft.errorCheckinThreshold), disabled, style: selectStyle,
+                onChange: (e) => updateAgMode((prev) => ({ draft: { ...prev.draft, errorCheckinThreshold: Number(e.target.value) || 2 }, notice: null })),
+              }, [1, 2, 3, 5].map((n) => h('option', { key: n, value: String(n) }, t('agMode.errorsUnit', { n })))),
+            ]))
+            paramItems.push(h('label', { key: 'max', style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, [
+              h('span', { key: 'lbl' }, t('agMode.maxCheckinsLabel')),
+              h('select', {
+                key: 'sel', value: String(draft.maxCheckinsPerTurn), disabled, style: selectStyle,
+                onChange: (e) => updateAgMode((prev) => ({ draft: { ...prev.draft, maxCheckinsPerTurn: Number(e.target.value) || 6 }, notice: null })),
+              }, [3, 6, 10].map((n) => h('option', { key: n, value: String(n) }, t('agMode.timesUnit', { n })))),
+            ]))
+          } else {
+            paramItems.push(h('label', { key: 'lw-err', style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-primary)', cursor: disabled ? 'default' : 'pointer' } }, [
+              h('input', {
+                key: 'cb', type: 'checkbox', checked: Boolean(draft.liveWatchErrorCheckin), disabled,
+                onChange: (e) => updateAgMode((prev) => ({ draft: { ...prev.draft, liveWatchErrorCheckin: e.target.checked }, notice: null })),
+              }),
+              h('span', { key: 'lbl' }, t('agMode.liveWatchErrorFallback')),
+            ]))
+            if (draft.liveWatchErrorCheckin) {
+              paramItems.push(h('label', { key: 'errors', style: { display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, [
+                h('span', { key: 'lbl' }, t('agMode.errorsLabel')),
+                h('select', {
+                  key: 'sel', value: String(draft.errorCheckinThreshold), disabled, style: selectStyle,
+                  onChange: (e) => updateAgMode((prev) => ({ draft: { ...prev.draft, errorCheckinThreshold: Number(e.target.value) || 2 }, notice: null })),
+                }, [1, 2, 3, 5].map((n) => h('option', { key: n, value: String(n) }, t('agMode.errorsUnit', { n })))),
+              ]))
+            }
+          }
+          nodes.push(h('div', { key: 'params', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', marginTop: '12px', padding: '10px 12px', borderRadius: '8px', background: 'var(--dsw-alias-bg-layer-2)' } }, paramItems))
+          if (saved && saved.mode) {
+            nodes.push(h('div', { key: 'status-line', style: { marginTop: '8px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('agMode.current', { label: t(`agMode.option.${saved.mode}.title`) })))
+          }
+          nodes.push(h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
+            h('button', { key: 'save', type: 'button', disabled: saveDisabled, onClick: saveAgMode, style: { ...primaryBtn, opacity: saveDisabled ? 0.55 : 1, cursor: saveDisabled ? 'default' : 'pointer' } }, m.busy ? t('agMode.saving') : t('agMode.save')),
+            h('button', { key: 'reset', type: 'button', disabled: saveDisabled, onClick: () => updateAgMode((prev) => ({ draft: prev.saved ? { ...prev.saved } : { ...DEFAULT_AG_MODE }, notice: null })), style: { ...secondaryBtn, opacity: saveDisabled ? 0.55 : 1, cursor: saveDisabled ? 'default' : 'pointer' } }, t('agMode.reset')),
+          ]))
+          if (m.notice) nodes.push(h('div', { key: 'notice', role: 'status', style: noticeStyle(m.notice.tone) }, m.notice.text))
+        }
+        return h('div', { key: 'ag-mode-section', style: { marginTop: '16px', padding: '20px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px', background: 'var(--dsw-alias-bg-layer-1)', boxSizing: 'border-box' } }, nodes)
+      })()
+
+      const agModelsSection = (() => {
+        const ag = agModels
+        const models = Array.isArray(ag.models) ? ag.models : []
+        const checked = Array.isArray(ag.checked) ? ag.checked : []
+        const saved = Array.isArray(ag.saved) ? ag.saved : []
+        const sources = ag.sources && typeof ag.sources === 'object' ? ag.sources : {}
+        const sourceLabel = (row) => {
+          if (row && typeof row.source === 'string' && row.source) return row.source
+          if (row && row.provider && typeof sources[row.provider] === 'string' && sources[row.provider]) return sources[row.provider]
+          return row && row.provider ? row.provider : ''
+        }
+        const groups = []
+        const groupByProvider = new Map()
+        for (const row of models) {
+          if (!agKey(row)) continue
+          const pid = row.provider
+          if (!groupByProvider.has(pid)) {
+            const group = { provider: pid, source: sourceLabel(row), rows: [] }
+            groupByProvider.set(pid, group)
+            groups.push(group)
+          }
+          groupByProvider.get(pid).rows.push(row)
+        }
+        const keys = []
+        for (const group of groups) for (const row of group.rows) keys.push(agKey(row))
+        const known = new Set(keys)
+        for (const key of checked) if (key && !known.has(key)) { known.add(key); keys.push(key) }
+        const checkedSet = new Set(checked)
+        const allSelected = keys.length > 0 && keys.every((key) => checkedSet.has(key))
+        const unchanged = checked.length === saved.length && checked.every((key, index) => key === saved[index])
+        const disabled = ag.loading === true || ag.refreshing === true || ag.busy === true
+        const saveDisabled = disabled || unchanged
+        const buttonStyle = (off) => ({ ...secondaryBtn, opacity: off ? 0.55 : 1, cursor: off ? 'default' : 'pointer' })
+        const toggleChecked = (key, on) => updateAgModels((current) => {
+          const next = new Set(current.checked)
+          if (on) next.add(key)
+          else next.delete(key)
+          return { checked: keys.filter((value) => next.has(value)), notice: null }
+        })
+        const effectiveText = ag.effective && ag.effective.provider && ag.effective.model ? `${ag.effective.provider}/${ag.effective.model}` : t('agModels.unrestricted')
+        const nodes = [
+          h('div', { key: 'heading', style: { fontSize: '15px', fontWeight: 600 } }, t('agModels.label')),
+          h('div', { key: 'desc', style: { marginTop: '4px', fontSize: '12px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('agModels.hint')),
+        ]
+        if (ag.loading) {
+          nodes.push(h('div', { key: 'loading', style: { marginTop: '10px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agModels.loading')))
+        } else if (ag.error) {
+          nodes.push(h('div', { key: 'error', role: 'status', style: noticeStyle('warn') }, ag.error))
+        } else {
+          if (models.length === 0) {
+            nodes.push(h('div', { key: 'empty', style: { marginTop: '10px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agModels.noModels')))
+          } else {
+            const groupNodes = []
+            for (const group of groups) {
+              const groupRows = group.rows.map((row) => {
+                const key = agKey(row)
+                const isChecked = checkedSet.has(key)
+                return h('label', {
+                  key,
+                  style: {
+                    display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '8px 10px', boxSizing: 'border-box',
+                    border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '8px',
+                    background: isChecked ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+                    cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1,
+                  },
+                }, [
+                  h('input', {
+                    key: 'checkbox', type: 'checkbox', checked: isChecked, disabled,
+                    'aria-label': `${group.source} ${row.name || row.id}`,
+                    onChange: (event) => toggleChecked(key, event.target.checked),
+                    style: { flex: '0 0 auto', margin: '3px 0 0', cursor: disabled ? 'default' : 'pointer' },
+                  }),
+                  h('span', { key: 'text', style: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 } }, [
+                    h('span', { key: 'name', style: { fontSize: '12px', lineHeight: '1.5', color: 'var(--dsw-alias-label-primary)' } }, row.name || row.id),
+                    h('span', { key: 'id', style: { fontSize: '11px', lineHeight: '1.5', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', color: 'var(--dsw-alias-label-secondary)', wordBreak: 'break-all' } }, row.id),
+                  ]),
+                ])
+              })
+              groupNodes.push(h('div', { key: `group-${group.provider}`, style: { display: 'flex', flexDirection: 'column', gap: '4px' } }, [
+                h('div', { key: 'group-head', style: { display: 'flex', alignItems: 'baseline', gap: '8px', margin: '8px 0 2px' } }, [
+                  h('span', { key: 'source', style: { fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, group.source),
+                  h('span', { key: 'pid', style: { fontSize: '11px', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace', color: 'var(--dsw-alias-label-secondary)' } }, group.provider),
+                ]),
+                ...groupRows,
+              ]))
+            }
+            nodes.push(h('div', { key: 'model-options', role: 'group', 'aria-label': t('agModels.label'), style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '10px', maxHeight: '440px', overflowY: 'auto', paddingRight: '4px' } }, groupNodes))
+          }
+          const configuredText = ag.configured && ag.configured.provider && ag.configured.model ? `${ag.configured.provider}/${ag.configured.model}` : ''
+          nodes.push(h('div', { key: 'status-line', style: { marginTop: '8px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, [
+            h('span', { key: 'count', style: { marginRight: '12px' } }, t('agModels.checkedCount', { count: checked.length, total: keys.length })),
+            configuredText ? h('span', { key: 'effective', style: { marginRight: '12px' } }, t('agModels.effective', { value: effectiveText })) : null,
+          ]))
+          nodes.push(h('div', { key: 'actions', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
+            h('button', { key: 'save', type: 'button', disabled: saveDisabled, onClick: saveAgModels, style: { ...primaryBtn, opacity: saveDisabled ? 0.55 : 1, cursor: saveDisabled ? 'default' : 'pointer' } }, ag.busy ? t('agModels.saving') : t('agModels.save')),
+            h('button', { key: 'all', type: 'button', disabled: disabled || allSelected, onClick: () => updateAgModels({ checked: keys.slice(), notice: null }), style: buttonStyle(disabled || allSelected) }, t('agModels.selectAll')),
+            h('button', { key: 'clear', type: 'button', disabled: disabled || checked.length === 0, onClick: () => updateAgModels({ checked: [], notice: null }), style: buttonStyle(disabled || checked.length === 0) }, t('agModels.clear')),
+            h('button', { key: 'refresh', type: 'button', disabled: disabled, onClick: () => refreshAgModels(true), style: buttonStyle(disabled) }, ag.refreshing ? t('agModels.refreshing') : t('agModels.refresh')),
+          ]))
+          if (ag.notice) nodes.push(h('div', { key: 'notice', role: 'status', style: noticeStyle(ag.notice.tone) }, ag.notice.text))
+        }
+        return h('div', { key: 'ag-models-section', style: { marginTop: '16px', padding: '20px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px', background: 'var(--dsw-alias-bg-layer-1)', boxSizing: 'border-box' } }, nodes)
+      })()
+
+      const agActivitySection = (() => {
+        const a = agActivity
+        const data = a.data
+        const analytics = data && data.analytics && typeof data.analytics === 'object' ? data.analytics : null
+        const globalCommander = data && data.commander && typeof data.commander === 'object' ? data.commander : null
+        const jobs = data && Array.isArray(data.jobs) ? data.jobs : []
+        const summary = data && data.summary ? data.summary : null
+        const sectionStyle = { marginTop: '16px', padding: '20px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '14px', background: 'var(--dsw-alias-bg-layer-1)', boxSizing: 'border-box' }
+        const subCardStyle = { padding: '14px', borderRadius: '12px', border: '1px solid var(--dsw-alias-border-l1)', background: 'var(--dsw-alias-bg-layer-2)', boxSizing: 'border-box' }
+        const freshStyle = { ...secondaryBtn, opacity: a.refreshing ? 0.55 : 1, cursor: a.refreshing ? 'default' : 'pointer' }
+
+        const C_AG = '#8b5cf6'
+        const C_GUIDED = '#a855f7'
+        const C_DSH = '#3b82f6'
+        const C_SUB = '#10b981'
+
+        const pctOf = (part, total) => (total > 0 && part > 0 ? Math.round((part / total) * 1000) / 10 : 0)
+        const fmtPct = (v) => `${(Number(v) || 0).toFixed(1)}%`
+        const phaseKey = {
+          idle: 'idle', expected: 'expected', sent: 'sent', participated: 'participated',
+          awaiting_confirm: 'awaiting_confirm', approved_dsh: 'approved_dsh', cancelled: 'cancelled',
+        }
+        const statusColor = {
+          participated: 'var(--dsw-alias-state-success-primary)',
+          awaiting_confirm: 'var(--dsw-alias-state-error-primary)',
+          approved_dsh: '#c2410c',
+          cancelled: '#6b7280',
+          expected: '#b45309',
+          sent: '#b45309',
+        }
+        const unitShort = t(`agViz.unitShort.${agVizUnit}`)
+
+        const unitBtn = (u) => {
+          const active = agVizUnit === u
+          return h('button', {
+            key: `unit-${u}`, type: 'button',
+            onClick: () => setAgVizUnit(u),
+            style: {
+              height: '26px', padding: '0 10px', borderRadius: '6px', fontSize: '11px', fontFamily: 'inherit', cursor: 'pointer',
+              border: active ? `1px solid ${C_AG}` : '1px solid var(--dsw-alias-border-l1)',
+              background: active ? `color-mix(in srgb, ${C_AG} 16%, transparent)` : 'transparent',
+              color: active ? C_AG : 'var(--dsw-alias-label-secondary)',
+              fontWeight: active ? 600 : 400,
+            },
+          }, t(`agViz.unit.${u}`))
+        }
+
+        const renderMiniBar = (p) => {
+          const agW = p && p.total > 0 ? Math.max(0, Math.min(100, p.agPct)) : 0
+          const dshW = p && p.total > 0 ? Math.max(0, Math.min(100 - agW, p.dshPct)) : 0
+          const subW = p && p.total > 0 ? Math.max(0, Math.min(100 - agW - dshW, p.subagentPct)) : 0
+          return h('div', { style: { display: 'flex', height: '6px', width: '100%', borderRadius: '999px', overflow: 'hidden', background: 'var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.18))' } }, [
+            agW > 0 ? h('div', { key: 'ag', style: { width: `${agW}%`, background: C_AG } }) : null,
+            dshW > 0 ? h('div', { key: 'dsh', style: { width: `${dshW}%`, background: C_DSH } }) : null,
+            subW > 0 ? h('div', { key: 'sub', style: { width: `${subW}%`, background: C_SUB } }) : null,
+          ])
+        }
+
+        const renderDonutSvg = (triple) => {
+          const r = 46
+          const circ = 2 * Math.PI * r
+          const total = triple ? Number(triple.total) || 0 : 0
+          const agFrac = total > 0 ? (Number(triple.antigravity) || 0) / total : 0
+          const dshFrac = total > 0 ? (Number(triple.dshSelf) || 0) / total : 0
+          const subFrac = total > 0 ? (Number(triple.subagent) || 0) / total : 0
+          const segs = [
+            { key: 'ag', frac: agFrac, color: C_AG },
+            { key: 'dsh', frac: dshFrac, color: C_DSH },
+            { key: 'sub', frac: subFrac, color: C_SUB },
+          ]
+          let acc = 0
+          const circles = [
+            h('circle', { key: 'track', cx: '60', cy: '60', r: String(r), fill: 'none', stroke: 'var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.18))', strokeWidth: '14' }),
+          ]
+          for (const seg of segs) {
+            if (seg.frac <= 0) continue
+            const len = seg.frac * circ
+            const offset = -acc * circ
+            circles.push(h('circle', {
+              key: seg.key, cx: '60', cy: '60', r: String(r), fill: 'none',
+              stroke: seg.color, strokeWidth: '14',
+              strokeDasharray: `${len.toFixed(2)} ${(circ - len).toFixed(2)}`,
+              strokeDashoffset: offset.toFixed(2),
+              transform: 'rotate(-90 60 60)',
+            }))
+            acc += seg.frac
+          }
+          return h('svg', { key: 'donut', width: '148', height: '148', viewBox: '0 0 120 120', style: { flex: 'none' } }, [
+            ...circles,
+            h('text', { key: 't1', x: '60', y: '49', textAnchor: 'middle', fill: 'var(--dsw-alias-label-secondary)', fontSize: '9.5' }, t('agViz.centerLabel')),
+            h('text', { key: 't2', x: '60', y: '66', textAnchor: 'middle', fill: 'var(--dsw-alias-label-primary)', fontSize: '18', fontWeight: '700' }, fmtPct(triple ? triple.agPct : 0)),
+            h('text', { key: 't3', x: '60', y: '80', textAnchor: 'middle', fill: 'var(--dsw-alias-label-secondary)', fontSize: '9' }, `${total} ${unitShort}`),
+          ])
+        }
+
+        const combineSessions = (list) => {
+          let sAg = 0, sDsh = 0, sSub = 0, tAg = 0, tDsh = 0, tSub = 0, oAg = 0, oDsh = 0, oSub = 0
+          let dispatches = 0, checkins = 0, steers = 0, bridgeCalls = 0
+          const agMap = new Map()
+          const dshMap = new Map()
+          const subs = []
+          for (const s of list) {
+            const p = s.participation || {}
+            sAg += p.steps?.antigravity || 0; sDsh += p.steps?.dshSelf || 0; sSub += p.steps?.subagent || 0
+            tAg += p.turns?.antigravity || 0; tDsh += p.turns?.dshSelf || 0; tSub += p.turns?.subagent || 0
+            oAg += p.tools?.antigravity || 0; oDsh += p.tools?.dshSelf || 0; oSub += p.tools?.subagent || 0
+            dispatches += p.breakdown?.agDirectDispatches || 0
+            checkins += p.breakdown?.checkinCount || 0
+            steers += p.breakdown?.steerCount || 0
+            bridgeCalls += p.breakdown?.agBridgeToolCalls || 0
+            for (const m of Array.isArray(s.antigravityModels) ? s.antigravityModels : []) {
+              const cur = agMap.get(m.id) || { id: m.id, name: m.name || m.id, steps: 0, turns: 0, tools: 0, dispatches: 0 }
+              cur.steps += m.steps || 0; cur.turns += m.turns || 0; cur.tools += m.tools || 0; cur.dispatches += m.dispatches || 0
+              agMap.set(m.id, cur)
+            }
+            for (const m of Array.isArray(s.dshModels) ? s.dshModels : []) {
+              const cur = dshMap.get(m.key) || {
+                key: m.key, provider: m.provider, model: m.model,
+                mainSteps: 0, guidedSteps: 0, subagentSteps: 0, totalSteps: 0,
+                mainTurns: 0, subagentTurns: 0, totalTurns: 0,
+                mainTools: 0, guidedTools: 0, subagentTools: 0, totalTools: 0,
+              }
+              cur.mainSteps += m.mainSteps || 0; cur.guidedSteps += m.guidedSteps || 0; cur.subagentSteps += m.subagentSteps || 0; cur.totalSteps += m.totalSteps || 0
+              cur.mainTurns += m.mainTurns || 0; cur.subagentTurns += m.subagentTurns || 0; cur.totalTurns += m.totalTurns || 0
+              cur.mainTools += m.mainTools || 0; cur.guidedTools += m.guidedTools || 0; cur.subagentTools += m.subagentTools || 0; cur.totalTools += m.totalTools || 0
+              dshMap.set(m.key, cur)
+            }
+            for (const sub of Array.isArray(s.subagents) ? s.subagents : []) subs.push(sub)
+          }
+          const mk = (ag, dsh, sub) => {
+            const total = ag + dsh + sub
+            return { antigravity: ag, dshSelf: dsh, subagent: sub, total, agPct: pctOf(ag, total), dshPct: pctOf(dsh, total), subagentPct: pctOf(sub, total) }
+          }
+          subs.sort((x, y) => (y.steps || 0) - (x.steps || 0))
+          return {
+            participation: {
+              steps: mk(sAg, sDsh, sSub),
+              turns: mk(tAg, tDsh, tSub),
+              tools: mk(oAg, oDsh, oSub),
+              breakdown: { agDirectDispatches: dispatches, agBridgeToolCalls: bridgeCalls, checkinCount: checkins, steerCount: steers, subagentCount: subs.length },
+            },
+            antigravityModels: [...agMap.values()].sort((x, y) => (y.steps + y.dispatches * 5 + y.turns * 3) - (x.steps + x.dispatches * 5 + x.turns * 3)),
+            dshModels: [...dshMap.values()].sort((x, y) => (y.totalSteps - x.totalSteps) || (y.totalTools - x.totalTools)),
+            subagents: subs,
           }
         }
-      }
-      const geminiCard = h('div', { style: cardStyle }, [
-        h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600 } }, t('gemini.title')),
-        h('div', { key: 'desc', style: { marginTop: '4px', fontSize: '12px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, t('gemini.description')),
-        h('div', { key: 'key-label', style: sectionTitleStyle }, t('gemini.keyLabel')),
-        h('div', { key: 'key-status', style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, credentialStatusText(gemini.loading ? null : gemini)),
-        gemini.loading
-          ? h('div', { key: 'verify', role: 'status', style: noticeStyle('info') }, t('gemini.checking'))
-          : gemini.verified
-            ? h('div', { key: 'verify', role: 'status', style: noticeStyle('ok') }, t('gemini.verified'))
-            : h('div', { key: 'verify', role: 'status', style: noticeStyle('error') }, geminiStatusErrorText(gemini, t)),
-        !gemini.loading && gemini.verified && geminiModels.length > 0
-          ? h('div', { key: 'count', style: { marginTop: '6px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } },
-              t('gemini.modelCount', { count: gemini.modelCount || geminiModels.length, total: gemini.totalModelCount || geminiModels.length }))
-          : null,
-        h('div', { key: 'refresh-row', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
-          h('button', {
-            key: 'refresh', type: 'button', disabled: geminiRefreshing, onClick: () => refreshGemini(true),
-            style: { ...secondaryBtn, opacity: geminiRefreshing ? 0.6 : 1, cursor: geminiRefreshing ? 'default' : 'pointer' },
-          }, geminiRefreshing ? t('gemini.refreshing') : t('gemini.refresh')),
-        ]),
-        h('div', { key: 'model-section', style: { ...sectionTitleStyle, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } }, [
-          h('span', { key: 'label' }, t('gemini.modelLabel')),
-          geminiAvailable.length > 0
-            ? h('span', { key: 'checked-count', style: { fontSize: '11px', fontWeight: 400, color: 'var(--dsw-alias-label-secondary)' } },
-                t('gemini.checkedCount', { count: geminiChecked.length, total: geminiAvailable.length }))
-            : null,
-        ]),
-        !gemini.loading && !gemini.visibilitySupported
-          ? h('div', { key: 'visibility-unavailable', role: 'status', style: noticeStyle('warn') },
-              t('gemini.visibilityUnavailable') + (gemini.visibilityError ? ` (${gemini.visibilityError})` : ''))
-          : null,
-        !gemini.loading && gemini.visibilitySupported && geminiAvailable.length === 0
-          ? h('div', { key: 'no-models', style: { marginTop: '8px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('gemini.noModels'))
-          : null,
-        geminiAvailable.length > 0
-          ? h('div', {
-              key: 'model-options',
-              role: 'group',
-              'aria-label': t('gemini.modelLabel'),
-              style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px', maxHeight: '360px', overflowY: 'auto', paddingRight: '4px' },
-            }, geminiAvailable.map((item) => {
-              const checked = geminiCheckedSet.has(item.id)
-              return h('label', {
-                key: item.id,
-                style: {
-                  display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '8px 10px', boxSizing: 'border-box',
-                  border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '8px',
-                  background: checked ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
-                  cursor: geminiVisibilityDisabled ? 'default' : 'pointer', opacity: geminiVisibilityDisabled ? 0.6 : 1,
-                },
-              }, [
-                h('input', {
-                  key: 'checkbox', type: 'checkbox', checked, disabled: geminiVisibilityDisabled,
-                  'aria-label': item.name || item.id,
-                  onChange: (event) => toggleGeminiChecked(item.id, event.target.checked),
-                  style: { flex: '0 0 auto', margin: '3px 0 0', cursor: geminiVisibilityDisabled ? 'default' : 'pointer' },
-                }),
-                h('span', { key: 'text', style: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 } }, [
-                  h('span', { key: 'name', style: { fontSize: '12px', lineHeight: '1.5', color: 'var(--dsw-alias-label-primary)' } }, item.name || item.id),
-                  h('span', {
-                    key: 'id',
-                    style: {
-                      fontSize: '11px', lineHeight: '1.5', fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
-                      color: 'var(--dsw-alias-label-secondary)', wordBreak: 'break-all',
-                    },
-                  }, item.id),
+
+        const nodes = [
+          h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' } }, [
+            h('div', { key: 'title-wrap', style: { display: 'flex', flexDirection: 'column', gap: '2px' } }, [
+              h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, t('agActivity.title')),
+              h('div', { key: 'sub', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.subtitle')),
+            ]),
+            h('div', { key: 'controls', style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } }, [
+              unitBtn('steps'),
+              unitBtn('turns'),
+              unitBtn('tools'),
+              h('button', { key: 'refresh', type: 'button', disabled: a.refreshing, onClick: () => refreshAgActivity(true), style: freshStyle }, a.refreshing ? t('agActivity.refreshing') : t('agActivity.refresh')),
+            ]),
+          ]),
+        ]
+        if (a.error) nodes.push(h('div', { key: 'error', role: 'status', style: noticeStyle('error') }, t('agActivity.loadFailed', { message: a.error })))
+        if (!data) {
+          nodes.push(h('div', { key: 'loading', style: { marginTop: '10px', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agActivity.loading')))
+          return h('div', { key: 'ag-activity-section', style: sectionStyle }, nodes)
+        }
+
+        const allSessions = analytics && Array.isArray(analytics.sessions) ? analytics.sessions : []
+        const modelCats = analytics && Array.isArray(analytics.modelCategories) ? analytics.modelCategories : []
+        const wsTotals = analytics && analytics.workspaceTotals ? analytics.workspaceTotals : null
+
+        if (wsTotals) {
+          nodes.push(h('div', { key: 'ws-note', style: { marginTop: '8px', fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.workspaceNote', { users: wsTotals.totalUserSessions || 0, ag: wsTotals.antigravitySessionCount || 0, subs: wsTotals.totalSubagentSessions || 0 })))
+        }
+
+        if (allSessions.length === 0) {
+          nodes.push(h('div', { key: 'no-sessions', style: { marginTop: '12px', padding: '14px', borderRadius: '10px', background: 'var(--dsw-alias-bg-layer-2)', fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.noSessions')))
+        } else {
+          // Category filter pills
+          const withSubCount = allSessions.filter((s) => s.categories && s.categories.hasSubagents).length
+          const pillStyle = (active) => ({
+            height: '26px', padding: '0 10px', borderRadius: '999px', fontSize: '11px', fontFamily: 'inherit', cursor: 'pointer',
+            border: active ? `1px solid ${C_AG}` : '1px solid var(--dsw-alias-border-l1)',
+            background: active ? `color-mix(in srgb, ${C_AG} 16%, transparent)` : 'transparent',
+            color: active ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)',
+            fontWeight: active ? 600 : 400,
+          })
+          const filterPills = [
+            h('button', { key: 'cat-all', type: 'button', style: pillStyle(agVizCategory === 'all'), onClick: () => { setAgVizCategory('all'); setAgVizSessionId('__all__') } }, t('agViz.filter.all', { count: allSessions.length })),
+            withSubCount > 0 ? h('button', { key: 'cat-sub', type: 'button', style: pillStyle(agVizCategory === 'with_subagents'), onClick: () => { setAgVizCategory('with_subagents'); setAgVizSessionId('__all__') } }, t('agViz.filter.withSubagents', { count: withSubCount })) : null,
+            ...modelCats.map((mc) => h('button', {
+              key: `cat-${mc.id}`, type: 'button', style: pillStyle(agVizCategory === mc.id),
+              onClick: () => { setAgVizCategory(mc.id); setAgVizSessionId('__all__') },
+            }, `${mc.name} (${mc.sessionCount})`)),
+          ]
+          nodes.push(h('div', { key: 'cat-bar', style: { display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '12px' } }, filterPills))
+
+          const filteredSessions = allSessions.filter((s) => {
+            if (agVizCategory === 'all') return true
+            if (agVizCategory === 'with_subagents') return Boolean(s.categories && s.categories.hasSubagents)
+            return Boolean(s.categories && Array.isArray(s.categories.agModelIds) && s.categories.agModelIds.includes(agVizCategory))
+          })
+
+          const validSelected = agVizSessionId === '__all__' ? null : (filteredSessions.find((s) => s.sessionId === agVizSessionId) || null)
+          const activeData = validSelected || combineSessions(filteredSessions)
+          const activeTriple = activeData.participation[agVizUnit] || { antigravity: 0, dshSelf: 0, subagent: 0, total: 0, agPct: 0, dshPct: 0, subagentPct: 0 }
+          const activeBreakdown = activeData.participation.breakdown || {}
+
+          // Session selector cards
+          const aggTriple = combineSessions(filteredSessions).participation[agVizUnit]
+          const cardBase = (selected) => ({
+            display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px 12px', textAlign: 'left',
+            borderRadius: '10px', cursor: 'pointer', fontFamily: 'inherit', minWidth: '0',
+            border: selected ? `1px solid ${C_AG}` : '1px solid var(--dsw-alias-border-l1)',
+            background: selected ? `color-mix(in srgb, ${C_AG} 10%, var(--dsw-alias-bg-layer-2))` : 'var(--dsw-alias-bg-layer-2)',
+          })
+          const sessionCards = [
+            h('button', { key: '__all__', type: 'button', style: cardBase(!validSelected), onClick: () => setAgVizSessionId('__all__') }, [
+              h('div', { key: 't', style: { fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, t('agViz.allSummaryTitle')),
+              h('div', { key: 's', style: { fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.allSummarySub', { count: filteredSessions.length, subCount: activeBreakdown.subagentCount || 0 })),
+              renderMiniBar(aggTriple),
+              h('div', { key: 'l', style: { fontSize: '10.5px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.miniLegend', { ag: aggTriple.agPct, dsh: aggTriple.dshPct, sub: aggTriple.subagentPct })),
+            ]),
+            ...filteredSessions.map((s) => {
+              const p = s.participation[agVizUnit]
+              const isSel = Boolean(validSelected && validSelected.sessionId === s.sessionId)
+              const tags = (s.antigravityModels || []).slice(0, 2).map((m) => m.name)
+              return h('button', { key: s.sessionId, type: 'button', style: cardBase(isSel), onClick: () => setAgVizSessionId(s.sessionId) }, [
+                h('div', { key: 't', title: s.title, style: { fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' } }, s.title || s.sessionId),
+                h('div', { key: 'tags', style: { display: 'flex', flexWrap: 'wrap', gap: '4px' } }, [
+                  ...(tags.length ? tags.map((nm, i) => h('span', { key: `m-${i}`, style: { fontSize: '10px', padding: '1px 6px', borderRadius: '999px', background: `color-mix(in srgb, ${C_AG} 18%, transparent)`, color: C_AG } }, nm)) : [h('span', { key: 'b', style: { fontSize: '10px', padding: '1px 6px', borderRadius: '999px', background: 'var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.2))', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.filter.bridgeOnly'))]),
+                  s.categories && s.categories.hasSubagents ? h('span', { key: 'sub', style: { fontSize: '10px', padding: '1px 6px', borderRadius: '999px', background: `color-mix(in srgb, ${C_SUB} 18%, transparent)`, color: C_SUB } }, t('agViz.miniSub', { count: s.subagents.length })) : null,
                 ]),
+                renderMiniBar(p),
+                h('div', { key: 'l', style: { fontSize: '10.5px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.miniLegend', { ag: p.agPct, dsh: p.dshPct, sub: p.subagentPct })),
               ])
-            }))
-          : null,
-        h('div', { key: 'model-hint', style: { marginTop: '6px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('gemini.modelHint')),
-        h('div', { key: 'model-actions', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' } }, [
-          h('button', {
-            key: 'save', type: 'button', disabled: geminiSaveDisabled, onClick: saveGeminiVisibleModels,
-            style: { ...primaryBtn, opacity: geminiSaveDisabled ? 0.55 : 1, cursor: geminiSaveDisabled ? 'default' : 'pointer' },
-          }, geminiBusy ? t('gemini.saving') : t('gemini.save')),
-          h('button', {
-            key: 'select-all', type: 'button', disabled: geminiSelectAllDisabled, onClick: selectAllGemini,
-            style: { ...secondaryBtn, opacity: geminiSelectAllDisabled ? 0.55 : 1, cursor: geminiSelectAllDisabled ? 'default' : 'pointer' },
-          }, t('gemini.selectAll')),
-          h('button', {
-            key: 'reset', type: 'button', disabled: geminiResetDisabled, onClick: resetGeminiChecked,
-            style: { ...secondaryBtn, opacity: geminiResetDisabled ? 0.55 : 1, cursor: geminiResetDisabled ? 'default' : 'pointer' },
-          }, t('gemini.resetChecked')),
-        ]),
-        gemini.visibilitySupported
-          ? h('div', { key: 'saved', style: { marginTop: '8px', fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } },
-              t('gemini.visibleCount', { count: geminiSavedVisible.length }))
-          : null,
-        geminiNotice ? h('div', { key: 'notice', role: 'status', style: noticeStyle(geminiNotice.tone) }, geminiNotice.text) : null,
-        ...geminiQuotaNodes,
-        h('div', { key: 'quota-note', style: { marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--dsw-alias-border-l1)', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('gemini.quotaNote')),
-      ])
+            }),
+          ]
+          nodes.push(h('div', { key: 'session-grid', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px', marginTop: '12px' } }, sessionCards))
+
+          // Main Participation Overview (Donut + Stacked Bar + 3 Role Metrics)
+          const roleRow = (color, label, value, pct, subText) => h('div', {
+            key: label,
+            style: { display: 'flex', flexDirection: 'column', gap: '2px', padding: '8px 10px', borderRadius: '8px', background: 'var(--dsw-alias-bg-layer-1)', borderLeft: `3px solid ${color}` },
+          }, [
+            h('div', { key: 'top', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } }, [
+              h('span', { key: 'lbl', style: { fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, label),
+              h('span', { key: 'val', style: { fontSize: '13px', fontWeight: 700, color } }, `${fmtPct(pct)}`),
+            ]),
+            h('div', { key: 'bot', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' } }, [
+              h('span', { key: 'sub' }, subText),
+              h('span', { key: 'cnt', style: { whiteSpace: 'nowrap', fontFamily: 'ui-monospace, Consolas, monospace' } }, `${value} ${unitShort}`),
+            ]),
+          ])
+
+          nodes.push(h('div', { key: 'overview-card', style: { ...subCardStyle, marginTop: '12px' } }, [
+            h('div', { key: 'flex', style: { display: 'flex', alignItems: 'center', gap: '18px', flexWrap: 'wrap' } }, [
+              renderDonutSvg(activeTriple),
+              h('div', { key: 'right', style: { flex: '1 1 280px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px' } }, [
+                renderMiniBar(activeTriple),
+                roleRow(C_AG, t('agViz.role.ag'), activeTriple.antigravity, activeTriple.agPct, t('agViz.roleSub.ag', { dispatches: activeBreakdown.agDirectDispatches || 0, checkins: activeBreakdown.checkinCount || 0, steers: activeBreakdown.steerCount || 0 })),
+                roleRow(C_DSH, t('agViz.role.dsh'), activeTriple.dshSelf, activeTriple.dshPct, t('agViz.roleSub.dsh')),
+                roleRow(C_SUB, t('agViz.role.sub'), activeTriple.subagent, activeTriple.subagentPct, t('agViz.roleSub.sub', { count: activeBreakdown.subagentCount || 0 })),
+              ]),
+            ]),
+          ]))
+
+          // 2-column Model Charts
+          const agModelsArr = Array.isArray(activeData.antigravityModels) ? activeData.antigravityModels : []
+          const agMetricVal = (m) => (agVizUnit === 'turns' ? m.turns : agVizUnit === 'tools' ? m.tools : m.steps) || 0
+          const agMax = agModelsArr.reduce((mx, m) => Math.max(mx, agMetricVal(m) || m.dispatches || 0), 1)
+          const agSum = agModelsArr.reduce((sm, m) => sm + agMetricVal(m), 0)
+
+          const agModelCard = h('div', { key: 'ag-models-chart', style: subCardStyle }, [
+            h('div', { key: 'h', style: { fontSize: '13px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)', marginBottom: '10px' } }, t('agViz.agModelsTitle')),
+            ...(agModelsArr.length === 0
+              ? [h('div', { key: 'empty', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.agModelsEmpty'))]
+              : agModelsArr.map((m) => {
+                const v = agMetricVal(m)
+                const barPct = agMax > 0 ? Math.max(4, Math.min(100, ((v || m.dispatches || 0) / agMax) * 100)) : 0
+                const share = agSum > 0 ? `${pctOf(v, agSum).toFixed(1)}%` : `${m.dispatches}x`
+                return h('div', { key: m.id, style: { marginBottom: '10px' } }, [
+                  h('div', { key: 'r1', style: { display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '11.5px', marginBottom: '4px' } }, [
+                    h('span', { key: 'nm', style: { fontWeight: 600, color: 'var(--dsw-alias-label-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, m.name || m.id),
+                    h('span', { key: 'st', style: { whiteSpace: 'nowrap', color: 'var(--dsw-alias-label-secondary)', fontFamily: 'ui-monospace, Consolas, monospace' } }, `${share} · ${v} ${unitShort}`),
+                  ]),
+                  h('div', { key: 'track', style: { height: '8px', borderRadius: '999px', overflow: 'hidden', background: 'var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.18))' } }, [
+                    h('div', { key: 'fill', style: { height: '100%', width: `${barPct}%`, background: C_AG, borderRadius: '999px' } }),
+                  ]),
+                  m.dispatches > 0 ? h('div', { key: 'd', style: { marginTop: '3px', fontSize: '10.5px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.agModelDispatch', { count: m.dispatches })) : null,
+                ])
+              })),
+          ])
+
+          const dshModelsArr = Array.isArray(activeData.dshModels) ? activeData.dshModels : []
+          const dshParts = (m) => {
+            if (agVizUnit === 'turns') return { main: m.mainTurns || 0, guided: 0, sub: m.subagentTurns || 0, total: m.totalTurns || 0 }
+            if (agVizUnit === 'tools') return { main: m.mainTools || 0, guided: m.guidedTools || 0, sub: m.subagentTools || 0, total: m.totalTools || 0 }
+            return { main: m.mainSteps || 0, guided: m.guidedSteps || 0, sub: m.subagentSteps || 0, total: m.totalSteps || 0 }
+          }
+          const dshMax = dshModelsArr.reduce((mx, m) => Math.max(mx, dshParts(m).total), 1)
+          const dshSum = dshModelsArr.reduce((sm, m) => sm + dshParts(m).total, 0)
+
+          const legendDot = (color, label) => h('span', { key: label, style: { display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', color: 'var(--dsw-alias-label-secondary)' } }, [
+            h('span', { key: 'd', style: { width: '7px', height: '7px', borderRadius: '2px', background: color } }),
+            h('span', { key: 't' }, label),
+          ])
+
+          const dshModelCard = h('div', { key: 'dsh-models-chart', style: subCardStyle }, [
+            h('div', { key: 'h', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' } }, [
+              h('span', { key: 'title', style: { fontSize: '13px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, t('agViz.dshModelsTitle')),
+              h('div', { key: 'leg', style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, [
+                legendDot(C_DSH, t('agViz.legend.main')),
+                legendDot(C_GUIDED, t('agViz.legend.guided')),
+                legendDot(C_SUB, t('agViz.legend.sub')),
+              ]),
+            ]),
+            ...(dshModelsArr.length === 0
+              ? [h('div', { key: 'empty', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.dshModelsEmpty'))]
+              : dshModelsArr.slice(0, 8).map((m) => {
+                const pt = dshParts(m)
+                const wMain = dshMax > 0 ? (pt.main / dshMax) * 100 : 0
+                const wGuided = dshMax > 0 ? (pt.guided / dshMax) * 100 : 0
+                const wSub = dshMax > 0 ? (pt.sub / dshMax) * 100 : 0
+                const share = dshSum > 0 ? `${pctOf(pt.total, dshSum).toFixed(1)}%` : '0.0%'
+                return h('div', { key: m.key, style: { marginBottom: '10px' } }, [
+                  h('div', { key: 'r1', style: { display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '11.5px', marginBottom: '4px' } }, [
+                    h('span', { key: 'nm', title: m.key, style: { fontWeight: 500, color: 'var(--dsw-alias-label-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'ui-monospace, Consolas, monospace' } }, m.key),
+                    h('span', { key: 'st', style: { whiteSpace: 'nowrap', color: 'var(--dsw-alias-label-secondary)', fontFamily: 'ui-monospace, Consolas, monospace' } }, `${share} · ${pt.total}`),
+                  ]),
+                  h('div', { key: 'track', style: { display: 'flex', height: '8px', borderRadius: '999px', overflow: 'hidden', background: 'var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.18))' } }, [
+                    wMain > 0 ? h('div', { key: 'm', style: { width: `${wMain}%`, background: C_DSH } }) : null,
+                    wGuided > 0 ? h('div', { key: 'g', style: { width: `${wGuided}%`, background: C_GUIDED } }) : null,
+                    wSub > 0 ? h('div', { key: 's', style: { width: `${wSub}%`, background: C_SUB } }) : null,
+                  ]),
+                ])
+              })),
+          ])
+
+          nodes.push(h('div', { key: 'models-grid', style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '12px', marginTop: '12px' } }, [agModelCard, dshModelCard]))
+
+          // Subagent Breakdown Card
+          const subs = Array.isArray(activeData.subagents) ? activeData.subagents : []
+          const subVal = (s) => (agVizUnit === 'turns' ? s.turns : agVizUnit === 'tools' ? s.tools : s.steps) || 0
+          const subMax = subs.reduce((mx, s) => Math.max(mx, subVal(s)), 1)
+          nodes.push(h('div', { key: 'subagents-card', style: { ...subCardStyle, marginTop: '12px' } }, [
+            h('div', { key: 'h', style: { fontSize: '13px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)', marginBottom: '8px' } }, t('agViz.subagentsTitle', { count: subs.length })),
+            ...(subs.length === 0
+              ? [h('div', { key: 'empty', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.subagentsEmpty'))]
+              : subs.slice(0, 12).map((sub) => {
+                const v = subVal(sub)
+                const w = subMax > 0 ? Math.max(4, (v / subMax) * 100) : 0
+                return h('div', { key: sub.sessionId, style: { marginBottom: '8px' } }, [
+                  h('div', { key: 'r1', style: { display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '11.5px', marginBottom: '3px' } }, [
+                    h('span', { key: 'nm', title: sub.title, style: { color: 'var(--dsw-alias-label-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, `${sub.title || sub.sessionId} (${sub.primaryModel})`),
+                    h('span', { key: 'val', style: { whiteSpace: 'nowrap', color: 'var(--dsw-alias-label-secondary)', fontFamily: 'ui-monospace, Consolas, monospace' } }, `${v} ${unitShort}`),
+                  ]),
+                  h('div', { key: 'track', style: { height: '6px', borderRadius: '999px', overflow: 'hidden', background: 'var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.18))' } }, [
+                    h('div', { key: 'fill', style: { height: '100%', width: `${w}%`, background: C_SUB, borderRadius: '999px' } }),
+                  ]),
+                  !validSelected && sub.parentTitle ? h('div', { key: 'parent', style: { marginTop: '2px', fontSize: '10px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.subagentFrom', { parent: sub.parentTitle })) : null,
+                ])
+              })),
+          ]))
+        }
+
+        // Gate status banner (selected session's commander state or global latest)
+        const activeSessionObj = analytics && Array.isArray(analytics.sessions) && agVizSessionId !== '__all__'
+          ? analytics.sessions.find((s) => s.sessionId === agVizSessionId)
+          : null
+        const commander = (activeSessionObj && activeSessionObj.commander) || globalCommander
+        if (commander) {
+          const phase = phaseKey[commander.phase] ? commander.phase : 'idle'
+          const key = phaseKey[phase]
+          const color = statusColor[phase] || 'var(--dsw-alias-label-secondary)'
+          const reason = typeof commander.reason === 'string' ? commander.reason.trim() : ''
+          const modelName = commander.commanderModel || t('agActivity.unknownModel')
+          const descKey = phase === 'awaiting_confirm' && !reason
+            ? 'agActivity.desc.awaiting_confirm_plain'
+            : phase === 'participated' && commander.needsCheckin
+              ? 'agActivity.desc.participated_checkin'
+              : `agActivity.desc.${key}`
+          const banner = [
+            h('div', { key: 'status-line', style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } }, [
+              h('span', { key: 'dot', 'aria-hidden': 'true', style: { width: '10px', height: '10px', borderRadius: '50%', background: color, flex: 'none' } }),
+              h('span', { key: 'label', style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary)' } }, t('agViz.gateTitle')),
+              h('span', { key: 'status', style: { fontSize: '14px', fontWeight: 600, color } }, t(`agActivity.phase.${key}`)),
+            ]),
+            h('div', { key: 'desc', style: { marginTop: '6px', fontSize: '12px', lineHeight: '1.7', color: 'var(--dsw-alias-label-primary)' } }, t(descKey, { model: modelName, reason })),
+          ]
+          if (phase === 'awaiting_confirm') {
+            banner.push(h('div', { key: 'next', style: { marginTop: '8px', padding: '8px 10px', borderRadius: '8px', background: 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent)', fontSize: '12px', lineHeight: '1.7', color: 'var(--dsw-alias-label-primary)' } }, t('agActivity.nextStep')))
+          }
+          const meta = []
+          if (commander.commanderModel) meta.push(t('agActivity.modelLabel', { model: commander.commanderModel }))
+          if (commander.executor && commander.executor.model) meta.push(t('agActivity.executorLabel', { model: commander.executor.provider ? `${commander.executor.provider} / ${commander.executor.model}` : commander.executor.model }))
+          meta.push(t('agActivity.statsLabel', { steps: commander.execSteps || 0, checkins: commander.checkinCount || 0, steers: commander.steerCount || 0 }))
+          if (commander.updatedAt) meta.push(t('agActivity.updatedLabel', { time: formatDateTime(commander.updatedAt) }))
+          banner.push(h('div', { key: 'meta', style: { marginTop: '6px', fontSize: '11px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, meta.join(' · ')))
+          nodes.push(h('div', { key: 'status-banner', 'data-phase': phase, style: { marginTop: '12px', padding: '12px 14px', borderLeft: `4px solid ${color}`, borderRadius: '10px', background: 'var(--dsw-alias-bg-layer-2)' } }, banner))
+          const history = Array.isArray(commander.history) ? commander.history : []
+          const recent = history.slice(-5).reverse()
+          if (recent.length > 0) {
+            nodes.push(h('div', { key: 'history-title', style: { marginTop: '12px', fontSize: '12px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, t('agActivity.historyTitle')))
+            for (const [i, item] of recent.entries()) {
+              nodes.push(h('div', { key: `history-${i}`, style: { display: 'flex', gap: '10px', marginTop: '4px', fontSize: '11.5px', lineHeight: '1.6' } }, [
+                h('span', { key: 'at', style: { flex: 'none', color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' } }, formatDateTime(item.at)),
+                h('span', { key: 'text', style: { color: 'var(--dsw-alias-label-primary)', overflowWrap: 'anywhere' } }, item.text || ''),
+              ]))
+            }
+          }
+        }
+
+        const shownJobs = activeSessionObj && Array.isArray(activeSessionObj.recentJobs) ? activeSessionObj.recentJobs : jobs
+        if (summary && summary.total > 0) {
+          const rows = shownJobs.slice(0, 12).map((job, i) => h('div', { key: `job-${i}`, style: { display: 'flex', gap: '8px', marginTop: '6px', fontSize: '11px', lineHeight: '1.6', color: 'var(--dsw-alias-label-secondary)' } }, [
+            h('span', { key: 'at', style: { flex: 'none' } }, formatDateTime(job.createdAt)),
+            h('span', { key: 'st', style: { flex: 'none' } }, t(`agActivity.jobState.${job.state || 'pending'}`)),
+            h('span', { key: 'md', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '1 1 0', minWidth: '0' } }, job.model || ''),
+            job.preview ? h('span', { key: 'pv', title: job.preview, style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '2 1 0', minWidth: '0' } }, job.preview) : null,
+          ]))
+          nodes.push(h('details', { key: 'details', style: { marginTop: '12px' } }, [
+            h('summary', { key: 'summary', style: { fontSize: '12px', cursor: 'pointer', color: 'var(--dsw-alias-label-secondary)' } }, t('agActivity.details', { total: summary.total, ok: summary.ok, error: summary.error })),
+            ...rows,
+          ]))
+        }
+        return h('div', { key: 'ag-activity-section', style: sectionStyle }, nodes)
+      })()
 
       return h('div', {
         style: { height: '100%', overflowY: 'auto', boxSizing: 'border-box', background: 'var(--dsw-alias-bg-base)' },
       }, h('div', {
-        style: { maxWidth: '760px', margin: '0 auto', padding: '24px 20px 36px', boxSizing: 'border-box' },
+        style: { maxWidth: '940px', margin: '0 auto', padding: '24px 20px 36px', boxSizing: 'border-box' },
       }, [
         back ? h('button', {
           key: 'back',
@@ -2382,9 +2837,23 @@ window.__ModuleLoader__.load({
         }, t('login.back')) : null,
         h('div', { key: 'title', style: { fontSize: '18px', fontWeight: 600 } }, t('setup.title')),
         h('div', { key: 'desc', style: { marginTop: '6px', fontSize: '13px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } }, t('setup.description')),
+        onboardingSection,
         tabs,
-        h('div', { key: 'card-wrap', style: { marginTop: '12px' } }, active === 'minimax' ? minimaxCard : active === 'qianfan' ? qianfanCard : geminiCard),
-        h('div', { key: 'oauth-card-wrap', style: { marginTop: '16px' } }, h(OfficialOAuthCard, { t })),
+        h('div', { key: 'card-wrap', style: { marginTop: '12px' } }, active === 'minimax' ? minimaxCard : active === 'copilot' ? h('div', { style: cardStyle }, [
+          h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } }, [
+            h('div', { key: 'title', style: { fontSize: '15px', fontWeight: 600 } }, 'GitHub Copilot'),
+            h('button', { key: 'ref', type: 'button', onClick: () => { refreshCopilotQuota(); refreshOnboarding(false) }, style: secondaryBtn }, t('agActivity.refresh')),
+          ]),
+          copilotQuota
+            ? h(CopilotPlanBody, { key: 'body', data: copilotQuota, t })
+            : h('div', { key: 'hint', style: { marginTop: '10px', fontSize: '12px', lineHeight: '1.7', color: 'var(--dsw-alias-label-secondary)' } },
+              copilotError && copilotError.code && copilotError.code !== 'COPILOT_NOT_LOGGED_IN'
+                ? errorText(copilotError, t)
+                : t('ob.copilotHint')),
+        ]) : qianfanCard),
+        agModeSection,
+        agModelsSection,
+        agActivitySection,
       ]))
     }
     function MiniMaxQuota(props) {
